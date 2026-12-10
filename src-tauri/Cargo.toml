@@ -1,0 +1,31 @@
+[package]
+name = "azaadee"
+version = "0.1.0"
+description = "A free document reader that works offline"
+authors = ["Siddharth Chitambar"]
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+# A distinct name avoids a clash with the binary on Windows; the extra crate types are for mobile builds.
+name = "azaadee_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+
+[dev-dependencies]
+serde_json = "1"
+tauri = { version = "2", features = ["test"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
