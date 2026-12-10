@@ -54,6 +54,7 @@ h1 span {
   padding: 0.25rem 0.75rem;
 }
 
+.hint,
 .status,
 footer {
   opacity: 0.7;
@@ -61,4 +62,93 @@ footer {
 
 footer {
   font-size: 0.8rem;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.primary {
+  padding: 0.5rem 1.5rem;
+}
+
+.status:empty {
+  display: none;
+}
+
+.error {
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+  color: light-dark(#a30000, #ff9a9a);
+}
+
+.dragging {
+  outline: 3px dashed currentcolor;
+  outline-offset: -8px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app > .status,
+.app > .error {
+  align-self: center;
+  max-width: none;
+  padding: 0.25rem 0.75rem;
+}
+
+.reader {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.reader header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+  padding: 0.5rem;
+}
+
+.reader h1 {
+  flex: 1;
+  min-width: 8rem;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader nav,
+.reader nav form {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.reader nav input {
+  width: 4ch;
+  text-align: right;
+}
+
+.page {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+  background: color-mix(in srgb, currentcolor 8%, transparent);
+  text-align: center;
+}
+
+.page canvas {
+  max-width: 100%;
+  background: white;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 30%);
 }
