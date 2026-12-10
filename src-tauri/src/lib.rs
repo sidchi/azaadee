@@ -1,5 +1,8 @@
 //! The native side of Azaadee. File access and document validation belong here, not in the web view.
 
+mod document;
+mod open;
+
 use serde::Serialize;
 
 /// What the UI shows about the running app. Mirrors `AppInfo` in `src/appInfo.ts`.
@@ -32,7 +35,15 @@ fn app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_info])
+        // Used from Rust only: the web view is granted none of the dialog plugin's commands.
+        .plugin(tauri_plugin_dialog::init())
+        .manage(open::DocumentStore::default())
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            open::pick_document,
+            open::read_document
+        ])
+        .on_window_event(open::handle_window_event)
         .run(tauri::generate_context!())
         .expect("failed to start Azaadee");
 }
