@@ -1,0 +1,68 @@
+//! The native side of Azaadee. File access and document validation belong here, not in the web view.
+
+use serde::Serialize;
+
+/// What the UI shows about the running app. Mirrors `AppInfo` in `src/appInfo.ts`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AppInfo {
+    pub name: String,
+    pub version: String,
+    pub os: &'static str,
+}
+
+#[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri passes commands an owned handle"
+)]
+fn app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
+    let package = app.package_info();
+    AppInfo {
+        name: package.name.clone(),
+        version: package.version.to_string(),
+        os: std::env::consts::OS,
+    }
+}
+
+/// Starts the application and blocks until its last window closes.
+///
+/// # Panics
+///
+/// If the platform web view cannot be created, in which case there is no UI to report the error in.
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![app_info])
+        .run(tauri::generate_context!())
+        .expect("failed to start Azaadee");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_info_reports_the_packaged_name_version_and_platform() {
+        let app = tauri::test::mock_app();
+
+        let info = app_info(app.handle().clone());
+
+        assert_eq!(info.name, app.package_info().name);
+        assert_eq!(info.version, app.package_info().version.to_string());
+        assert_eq!(info.os, std::env::consts::OS);
+    }
+
+    #[test]
+    fn app_info_serializes_with_the_field_names_the_ui_reads() {
+        let info = AppInfo {
+            name: "Azaadee".into(),
+            version: "0.1.0".into(),
+            os: "linux",
+        };
+
+        assert_eq!(
+            serde_json::to_value(info).expect("AppInfo is serializable"),
+            serde_json::json!({ "name": "Azaadee", "version": "0.1.0", "os": "linux" })
+        );
+    }
+}
