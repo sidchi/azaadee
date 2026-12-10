@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+  /* System fonts only: nothing is fetched from the network. */
+  font-family: system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.home,
+.home main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.home {
+  box-sizing: border-box;
+  min-height: 100vh;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 span {
+  opacity: 0.6;
+  font-weight: 400;
+}
+
+.tagline {
+  font-size: 1.15rem;
+}
+
+.promises {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.promises li {
+  border: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+
+.status,
+footer {
+  opacity: 0.7;
+}
+
+footer {
+  font-size: 0.8rem;
+}
