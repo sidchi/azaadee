@@ -1,7 +1,7 @@
 # Roadmap — azaadee
 A free, ad-free document reader for the Indian market that works offline, starting with PDF (Tauri 2, desktop first, Android soon after). Documents never leave the device; no accounts, ads or telemetry. Test documents are synthetic. Each item is one PR. The daily pipeline takes the first unchecked item.
 - [x] 1. Scaffold: Tauri 2 + React + TypeScript + Vite, locked-down CSP and permissions, ESLint/Prettier, Vitest, cargo fmt/clippy/test, GitHub Actions CI, README
-- [ ] 2. Open a PDF: native file dialog and drag-and-drop, validation in Rust (file signature, size limit), rendering with a bundled PDF.js worker, page navigation, clear errors for corrupt and password-protected files
+- [x] 2. Open a PDF: native file dialog and drag-and-drop, validation in Rust (file signature, size limit), rendering with a bundled PDF.js worker, page navigation, clear errors for corrupt and password-protected files
 - [ ] 3. Reading experience: virtualized continuous scroll, zoom and fit modes, thumbnails, keyboard shortcuts, a documented performance budget for large files
 - [ ] 4. Library: recent documents and resume at last page, stored locally in SQLite with migrations, remove and clear history
 - [ ] 5. Search and text: in-document search with highlighted matches, text selection and copy, outline navigation

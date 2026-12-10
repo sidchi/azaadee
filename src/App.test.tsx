@@ -1,15 +1,20 @@
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { render, screen } from "@testing-library/react";
+import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
 /** Makes the UI believe it runs inside Tauri, with `handler` standing in for the Rust commands. */
 function insideTauri(handler: (command: string) => unknown) {
   vi.stubGlobal("isTauri", true);
-  mockIPC(handler);
+  mockWindows("main");
+  // The event system is mocked separately, so `handler` only sees the app's own commands.
+  mockIPC(handler, { shouldMockEvents: true });
 }
 
-afterEach(() => {
+afterEach(async () => {
+  // Unmount, and let the app stop listening, while the mocked event system still exists.
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve));
   clearMocks();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

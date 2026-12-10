@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Everything the main window may ask of the native side. Nothing else is allowed.",
   "windows": ["main"],
-  "permissions": ["allow-app-info"]
+  "permissions": [
+    "allow-app-info",
+    "allow-pick-document",
+    "allow-read-document",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }
