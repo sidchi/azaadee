@@ -18,6 +18,7 @@ const info = (id: number, name: string): DocumentInfo => ({ id, name, sizeBytes:
 function pdf(): PdfDocument {
   return {
     pageCount: 3,
+    pageSize: () => Promise.resolve({ width: 200, height: 300 }),
     renderPage: () => ({ done: Promise.resolve(), cancel: () => undefined }),
     close: vi.fn(() => Promise.resolve()),
   };
