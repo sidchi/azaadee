@@ -5,8 +5,9 @@
 A free, ad-free document reader for readers in India that works offline, starting with PDF. Built with Tauri 2, for
 desktop first and Android soon after. Your documents stay on your device.
 
-> **Status:** early. It opens a PDF from the file dialog or by drag and drop and shows it a page at a time;
-> continuous scrolling and zoom are next. See [ROADMAP.md](ROADMAP.md).
+> **Status:** early. It opens a PDF from the file dialog or by drag and drop and shows it as one continuous
+> scroll, with zoom and page thumbnails. Library, search and Indian-language support are next. See
+> [ROADMAP.md](ROADMAP.md).
 
 ## Principles
 
@@ -46,7 +47,30 @@ The web view is treated as untrusted, because it will soon render documents from
 - **Everything PDF.js needs is bundled:** the worker, substitute fonts, character maps and image decoders.
 - **No WebAssembly.** The content security policy does not allow it, so JBIG2 and JPEG 2000 images (common
   in scans) are decoded by PDF.js's slower JavaScript decoders.
-- Arrow keys and Page Up/Down turn pages; type a number to jump.
+
+## Reading
+
+The document is one continuous scroll. Only the pages near the window are drawn, so a 2,000-page file costs
+about as much as a 20-page one; the limits, and what is and is not yet measured, are in
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+| Zoom | |
+|------|--|
+| **Automatic** (default) | Actual size, shrunk to fit if the window is narrower. |
+| **Fit width**, **Fit page**, **Actual size** | From the zoom menu. |
+| `+` / `-`, the buttons, or Ctrl + wheel (a trackpad pinch too) | Step between 25 % and 400 %. Your place in the document is kept. |
+
+| Key | Action |
+|-----|--------|
+| ← / Page Up, → / Page Down | Previous / next page |
+| Home / End | First / last page |
+| ↑ / ↓ / Space | Scroll (the pages have focus when a document opens) |
+| `+` or `=`, `-` | Zoom in, out (Ctrl or Cmd also works) |
+| `0` | Actual size |
+| `a`, `w`, `p` | Automatic, fit width, fit page |
+| `t` | Show or hide thumbnails |
+
+Type a number in the page box to jump to a page. Keys are ignored while a field or menu has focus.
 
 ## Develop
 

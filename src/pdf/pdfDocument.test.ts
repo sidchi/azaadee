@@ -30,6 +30,14 @@ describe("openPdf", () => {
     await pdf.close();
   });
 
+  it("reports the size of each page, which the reader needs to lay out a long scroll", async () => {
+    const pdf = await openPdf(syntheticPdf({ pages: 2 }));
+
+    await expect(pdf.pageSize(2)).resolves.toEqual({ width: 200, height: 300 });
+    await expect(pdf.pageSize(9)).rejects.toBeInstanceOf(PdfError);
+    await pdf.close();
+  });
+
   it("reports a password-protected file", async () => {
     expect((await failure(syntheticPdf({ encrypted: true }))).reason).toBe("password");
   });
@@ -46,12 +54,9 @@ describe("openPdf", () => {
 describe("pageScale", () => {
   const a4 = [595, 842] as const;
 
-  it("shows a page at actual size when there is room", () => {
-    expect(pageScale(...a4, 2000, 1)).toEqual({ css: 96 / 72, pixelRatio: 1 });
-  });
-
-  it("shrinks a page to the available width", () => {
+  it("scales a page to the width asked for", () => {
     expect(pageScale(...a4, 297.5, 2)).toEqual({ css: 0.5, pixelRatio: 2 });
+    expect(pageScale(...a4, 1190, 1)).toEqual({ css: 2, pixelRatio: 1 });
   });
 
   it("gives up sharpness rather than exceed the canvas limit", () => {
