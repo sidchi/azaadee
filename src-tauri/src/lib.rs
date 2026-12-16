@@ -1,6 +1,8 @@
 //! The native side of Azaadee. File access and document validation belong here, not in the web view.
 
 mod document;
+#[allow(dead_code, reason = "wired up in the next commit")]
+mod library;
 mod open;
 
 use serde::Serialize;
