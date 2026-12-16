@@ -36,15 +36,26 @@ const MAX_WHEEL_DELTA = 50;
 interface ReaderProps {
   name: string;
   document: PdfDocument;
+  /** The page to start on. */
+  initialPage?: number;
+  /** Told which page is being read, after each scroll. */
+  onPageChange?: (page: number) => void;
   onOpen: () => void;
   onClose: () => void;
 }
 
 /**
  * Shows the whole document as one scroll. Only the pages near the window are drawn (see `layout.ts` and
- * `budget.ts`). Give it a `key` per document so that it starts again at page 1.
+ * `budget.ts`). Give it a `key` per document so that it starts again at that document's `initialPage`.
  */
-export function Reader({ name, document, onOpen, onClose }: ReaderProps) {
+export function Reader({
+  name,
+  document,
+  initialPage = 1,
+  onPageChange,
+  onOpen,
+  onClose,
+}: ReaderProps) {
   const { pageCount } = document;
   const [mode, setMode] = useState<ZoomMode>({ kind: "auto" });
   const [showThumbnails, setShowThumbnails] = useState(false);
@@ -52,13 +63,17 @@ export function Reader({ name, document, onOpen, onClose }: ReaderProps) {
 
   // Where the reader is looking, in terms that survive the pages changing size (zoom, window resize, a
   // page turning out larger than assumed). Updated by scroll events only.
-  const anchor = useRef<Anchor>({ page: 1, fraction: 0 });
+  const anchor = useRef<Anchor>({ page: initialPage, fraction: 0 });
   const layoutRef = useRef<Layout | null>(null);
-  const onScroll = useCallback((node: HTMLElement) => {
-    if (layoutRef.current) {
-      anchor.current = anchorAt(layoutRef.current, node.scrollTop);
-    }
-  }, []);
+  const onScroll = useCallback(
+    (node: HTMLElement) => {
+      if (layoutRef.current) {
+        anchor.current = anchorAt(layoutRef.current, node.scrollTop);
+        onPageChange?.(currentPage(layoutRef.current, node.scrollTop, node.clientHeight));
+      }
+    },
+    [onPageChange],
+  );
   const { element: scroller, area, scrollTo } = useScrollArea(onScroll);
 
   const layout = useMemo(() => {

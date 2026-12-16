@@ -27,6 +27,8 @@ function setUp(
     pageCount?: number;
     brokenPage?: number;
     pageSize?: (page: number) => PageSize;
+    initialPage?: number;
+    onPageChange?: (page: number) => void;
   } = {},
 ) {
   const cancel = vi.fn();
@@ -44,7 +46,14 @@ function setUp(
     close: () => Promise.resolve(),
   };
   const view = render(
-    <Reader name="a.pdf" document={document} onOpen={vi.fn()} onClose={vi.fn()} />,
+    <Reader
+      name="a.pdf"
+      document={document}
+      initialPage={options.initialPage}
+      onPageChange={options.onPageChange}
+      onOpen={vi.fn()}
+      onClose={vi.fn()}
+    />,
   );
   const drawn = () => new Set(renderPage.mock.calls.map(([page]) => page));
   const widthsOf = (page: number) =>
@@ -398,5 +407,45 @@ describe("Reader: thumbnails", () => {
     );
     // 212 a thumbnail from 8: page 60 starts at 8 + 59 × 220 = 12988, and is centred in 400.
     expect(strip().scrollTop).toBeGreaterThan(12_000);
+  });
+});
+
+describe("Reader: resuming", () => {
+  it("opens at the page it is given, drawing that page and not the first", async () => {
+    const { drawn } = await show({ pageCount: 1000, initialPage: 500 });
+
+    expect(pages().scrollTop).toBeCloseTo(top(500));
+    expect(field()).toHaveValue("500");
+    expect(drawn().has(500)).toBe(true);
+    expect(drawn().has(100)).toBe(false);
+  });
+
+  it("can open at the last page", async () => {
+    await show({ pageCount: 5, initialPage: 5 });
+
+    expect(pages().scrollTop).toBeCloseTo(top(5));
+    expect(field()).toHaveValue("5");
+  });
+
+  it("opens at the nearest page if the saved one does not exist", async () => {
+    await show({ pageCount: 3, initialPage: 40 });
+
+    expect(field()).toHaveValue("3");
+  });
+
+  it("reports the page being read as the reader scrolls", async () => {
+    const onPageChange = vi.fn();
+    await show({ pageCount: 50, onPageChange });
+
+    await scrollTo(top(20));
+
+    expect(onPageChange).toHaveBeenLastCalledWith(20);
+  });
+
+  it("never reports the first page while restoring a later one", async () => {
+    const onPageChange = vi.fn();
+    await show({ pageCount: 50, initialPage: 30, onPageChange });
+
+    expect(onPageChange).not.toHaveBeenCalledWith(1);
   });
 });
