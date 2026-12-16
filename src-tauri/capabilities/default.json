@@ -7,6 +7,12 @@
     "allow-app-info",
     "allow-pick-document",
     "allow-read-document",
+    "allow-open-recent",
+    "allow-remember-document",
+    "allow-recent-documents",
+    "allow-save-position",
+    "allow-remove-recent",
+    "allow-clear-history",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-position"
+description = "Enables the save_position command without any pre-configured scope."
+commands.allow = ["save_position"]
+
+[[permission]]
+identifier = "deny-save-position"
+description = "Denies the save_position command without any pre-configured scope."
+commands.deny = ["save_position"]
