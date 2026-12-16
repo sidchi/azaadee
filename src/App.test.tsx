@@ -31,7 +31,7 @@ describe("App", () => {
 
   it("shows the version reported by the Rust side", async () => {
     insideTauri((command) =>
-      command === "app_info" ? { name: "Azaadee", version: "9.9.9", os: "linux" } : undefined,
+      command === "app_info" ? { name: "Azaadee", version: "9.9.9", os: "linux" } : [],
     );
 
     render(<App />);

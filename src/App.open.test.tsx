@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { DocumentInfo, DropOutcome } from "./documents";
 import { openPdf, type PdfDocument } from "./pdf/pdfDocument";
+import type { RecentDocument, Remembered } from "./library";
 import { PdfError } from "./pdf/pdfError";
+import { stubViewport } from "./test/viewport";
 
 // jsdom cannot draw, so PDF.js is replaced here; `pdf/pdfDocument.test.ts` exercises the real one.
 vi.mock("./pdf/pdfDocument", async (original) => ({
@@ -26,16 +28,31 @@ function pdf(): PdfDocument {
 
 /** Stands in for the Rust side; `pick` is what the next trip through the file dialog returns. */
 let pick: () => DocumentInfo | null;
+/** The reading history the Rust side reports, and the page it says a document should open on. */
+let recents: RecentDocument[];
+let remembered: () => Remembered | null;
 
 beforeEach(() => {
   vi.stubGlobal("isTauri", true);
   mockWindows("main");
+  recents = [];
+  remembered = () => null;
   mockIPC(
     (command) => {
-      if (command === "pick_document") {
-        return pick();
+      switch (command) {
+        case "pick_document":
+          return pick();
+        case "read_document":
+          return new ArrayBuffer(8);
+        case "remember_document":
+          return remembered();
+        case "recent_documents":
+          return recents;
+        case "open_recent":
+          return info(9, "textbook.pdf");
+        default:
+          return null;
       }
-      return command === "read_document" ? new ArrayBuffer(8) : null;
     },
     { shouldMockEvents: true },
   );
@@ -52,7 +69,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const openButton = () => screen.getByRole("button", { name: /open/i });
+const openButton = () => screen.getByRole("button", { name: /^open/i });
 const title = (name: string) => screen.findByRole("heading", { level: 1, name });
 
 async function drop(outcome: DropOutcome) {
@@ -160,5 +177,63 @@ describe("opening a document", () => {
     await act(() => emit("document-drag", true));
 
     expect(screen.getByRole("status")).toHaveTextContent("Drop the PDF to open it");
+  });
+});
+
+describe("the reading history", () => {
+  it("opens a document on the page it was left at", async () => {
+    const restoreViewport = stubViewport({ pages: { width: 800, height: 600 } });
+    try {
+      vi.mocked(openPdf).mockResolvedValue(pdf());
+      remembered = () => ({ id: 4, page: 3 });
+      pick = () => info(1, "bill.pdf");
+      render(<App />);
+
+      fireEvent.click(openButton());
+
+      await title("bill.pdf");
+      await vi.waitFor(() => {
+        expect(screen.getByRole("textbox", { name: "Page number" })).toHaveValue("3");
+      });
+    } finally {
+      cleanup();
+      restoreViewport();
+    }
+  });
+
+  it("opens a document from the list on the home screen", async () => {
+    vi.mocked(openPdf).mockResolvedValue(pdf());
+    recents = [{ id: 4, name: "textbook.pdf", page: 2, pageCount: 3 }];
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^textbook\.pdf/ }));
+
+    expect(await title("textbook.pdf")).toBeInTheDocument();
+  });
+
+  it("still opens the document when it cannot be remembered", async () => {
+    vi.mocked(openPdf).mockResolvedValue(pdf());
+    remembered = () => {
+      throw new Error("disk full");
+    };
+    pick = () => info(1, "bill.pdf");
+    render(<App />);
+
+    fireEvent.click(openButton());
+
+    expect(await title("bill.pdf")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not remember a file the renderer could not open", async () => {
+    vi.mocked(openPdf).mockRejectedValue(new PdfError("corrupt", undefined));
+    remembered = vi.fn(() => null);
+    pick = () => info(1, "bad.pdf");
+    render(<App />);
+
+    fireEvent.click(openButton());
+
+    await screen.findByRole("alert");
+    expect(remembered).not.toHaveBeenCalled();
   });
 });

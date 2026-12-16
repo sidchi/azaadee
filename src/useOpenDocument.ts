@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onFileDrop, pickDocument, readDocument, type DocumentInfo } from "./documents";
+import { openRecent, rememberDocument, type RecentDocument, type Remembered } from "./library";
 import { describeError } from "./messages";
 import type { PdfDocument } from "./pdf/pdfDocument";
 
@@ -7,6 +8,20 @@ export interface Open {
   id: number;
   name: string;
   document: PdfDocument;
+  /** The document's entry in the reading history, or `null` if it has none. */
+  historyId: number | null;
+  /** The page to start reading on. */
+  initialPage: number;
+}
+
+async function remember(info: DocumentInfo, document: PdfDocument): Promise<Remembered | null> {
+  try {
+    return await rememberDocument(info.id, document.pageCount);
+  } catch (error) {
+    // History is a convenience: a document that cannot be remembered can still be read.
+    console.error("Could not add the document to the reading history", error);
+    return null;
+  }
 }
 
 /**
@@ -31,8 +46,15 @@ export function useOpenDocument(enabled: boolean) {
         readDocument(info.id),
       ]);
       const document = await openPdf(data);
+      const entry = attempt === latest.current ? await remember(info, document) : null;
       if (attempt === latest.current) {
-        setCurrent({ id: info.id, name: info.name, document });
+        setCurrent({
+          id: info.id,
+          name: info.name,
+          document,
+          historyId: entry?.id ?? null,
+          initialPage: entry?.page ?? 1,
+        });
       } else {
         await document.close();
       }
@@ -59,6 +81,18 @@ export function useOpenDocument(enabled: boolean) {
       setError(describeError(failure));
     }
   }, [load]);
+
+  const reopen = useCallback(
+    async (entry: RecentDocument) => {
+      try {
+        await load(await openRecent(entry.id));
+      } catch (failure) {
+        console.error("Could not open the document", failure);
+        setError(describeError(failure, entry.name));
+      }
+    },
+    [load],
+  );
 
   const close = useCallback(() => {
     latest.current++;
@@ -91,5 +125,5 @@ export function useOpenDocument(enabled: boolean) {
     });
   }, [enabled, load]);
 
-  return { current, loading, error, dragging, open, close };
+  return { current, loading, error, dragging, open, reopen, close };
 }

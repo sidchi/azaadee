@@ -225,3 +225,69 @@ input {
 .thumbnail span {
   font-size: 0.8rem;
 }
+
+.recents {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 32rem);
+  margin-top: 1rem;
+}
+
+.recents h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.recents ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recents li {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.recent {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-page {
+  flex: none;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.recents-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.recents-confirm p {
+  width: 100%;
+}
