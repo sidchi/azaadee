@@ -3,7 +3,7 @@ A free, ad-free document reader for the Indian market that works offline, starti
 - [x] 1. Scaffold: Tauri 2 + React + TypeScript + Vite, locked-down CSP and permissions, ESLint/Prettier, Vitest, cargo fmt/clippy/test, GitHub Actions CI, README
 - [x] 2. Open a PDF: native file dialog and drag-and-drop, validation in Rust (file signature, size limit), rendering with a bundled PDF.js worker, page navigation, clear errors for corrupt and password-protected files
 - [x] 3. Reading experience: virtualized continuous scroll, zoom and fit modes, thumbnails, keyboard shortcuts, a documented performance budget for large files
-- [ ] 4. Library: recent documents and resume at last page, stored locally in SQLite with migrations, remove and clear history
+- [x] 4. Library: recent documents and resume at last page, stored locally in SQLite with migrations, remove and clear history
 - [ ] 5. Search and text: in-document search with highlighted matches, text selection and copy, outline navigation
 - [ ] 6. Indian languages: UI in English and Hindi with an extensible message catalog, bundled Noto fonts, search that handles Indic Unicode normalization
 - [ ] 7. Bookmarks and highlights: stored beside the library without modifying the original file, export and import

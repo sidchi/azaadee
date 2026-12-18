@@ -1,9 +1,11 @@
 //! The native side of Azaadee. File access and document validation belong here, not in the web view.
 
 mod document;
+mod library;
 mod open;
 
 use serde::Serialize;
+use tauri::Manager;
 
 /// What the UI shows about the running app. Mirrors `AppInfo` in `src/appInfo.ts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,8 +43,22 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             open::pick_document,
-            open::read_document
+            open::read_document,
+            open::open_recent,
+            open::remember_document,
+            open::recent_documents,
+            open::save_position,
+            open::remove_recent,
+            open::clear_history
         ])
+        .setup(|app| {
+            let file = app
+                .path()
+                .app_data_dir()
+                .map(|directory| directory.join("library.sqlite3"));
+            app.manage(library::Library::open(file));
+            Ok(())
+        })
         .on_window_event(open::handle_window_event)
         .run(tauri::generate_context!())
         .expect("failed to start Azaadee");

@@ -2,14 +2,32 @@ import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { fetchAppInfo, type AppInfo } from "./appInfo";
 import { Reader } from "./Reader";
-import { useOpenDocument } from "./useOpenDocument";
+import { Recents } from "./Recents";
+import { useOpenDocument, type Open } from "./useOpenDocument";
+import { useReadingPosition } from "./useReadingPosition";
+
+/** The reader, saving the reader's place as they go. Keyed by document, so each has its own saver. */
+function Reading(props: { current: Open; onOpen: () => void; onClose: () => void }) {
+  const { current } = props;
+  const onPageChange = useReadingPosition(current.historyId, current.initialPage);
+  return (
+    <Reader
+      name={current.name}
+      document={current.document}
+      initialPage={current.initialPage}
+      onPageChange={onPageChange}
+      onOpen={props.onOpen}
+      onClose={props.onClose}
+    />
+  );
+}
 
 export function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   // Opening files needs the Rust side, so a plain browser only shows the home screen.
   const native = isTauri();
-  const { current, loading, error, dragging, open, close } = useOpenDocument(native);
+  const { current, loading, error, dragging, open, reopen, close } = useOpenDocument(native);
 
   useEffect(() => {
     // The version line is a nicety: if it cannot be read, the app is still usable without it.
@@ -39,13 +57,7 @@ export function App() {
     return (
       <div className={dragging ? "app dragging" : "app"}>
         {notices}
-        <Reader
-          key={current.id}
-          name={current.name}
-          document={current.document}
-          onOpen={openFile}
-          onClose={close}
-        />
+        <Reading key={current.id} current={current} onOpen={openFile} onClose={close} />
       </div>
     );
   }
@@ -68,6 +80,11 @@ export function App() {
               Open a PDF
             </button>
             <p className="hint">or drag one onto this window</p>
+            <Recents
+              onOpen={(entry) => {
+                void reopen(entry);
+              }}
+            />
           </>
         ) : (
           <p className="hint">Run the desktop app to open files.</p>

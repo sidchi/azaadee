@@ -5,9 +5,9 @@
 A free, ad-free document reader for readers in India that works offline, starting with PDF. Built with Tauri 2, for
 desktop first and Android soon after. Your documents stay on your device.
 
-> **Status:** early. It opens a PDF from the file dialog or by drag and drop and shows it as one continuous
-> scroll, with zoom and page thumbnails. Library, search and Indian-language support are next. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status:** early. It opens a PDF from the file dialog or by drag and drop, shows it as one continuous
+> scroll with zoom and page thumbnails, and reopens recent documents where you left off. Search and
+> Indian-language support are next. See [ROADMAP.md](ROADMAP.md).
 
 ## Principles
 
@@ -71,6 +71,26 @@ about as much as a 20-page one; the limits, and what is and is not yet measured,
 | `t` | Show or hide thumbnails |
 
 Type a number in the page box to jump to a page. Keys are ignored while a field or menu has focus.
+
+## Recent documents
+
+The home screen lists the last 100 documents you read and the page you were on in each.
+
+```
+ PDF.js opened it ─► remember_document(open id, pages) ─► Rust: upsert by path ─► { entry id, page to resume }
+ scrolling pauses ─► save_position(entry id, page)
+ click in Recent  ─► open_recent(entry id) ─► Rust: look up path, validate again ─► as for any other file
+```
+
+- **Still no paths in the web view.** It sees an entry id, a file name and two page numbers.
+- **Only documents that opened are remembered.** A damaged or password-protected file never enters the list.
+- **A replaced file starts again.** The saved page is used only if the file's size and page count are unchanged.
+- **Clearing means clearing.** The database uses `secure_delete`, so removed file names are overwritten rather
+  than left in free pages; a test reads the raw file to check. Your documents themselves are never touched.
+- **History is optional.** It is one SQLite file (`library.sqlite3` in the app's data directory). If it cannot be
+  opened, or was written by a newer version of the app, the reader works without it.
+- **Schema changes are migrations** in `src-tauri/src/library.rs`, tracked with `PRAGMA user_version` and each
+  applied in its own transaction.
 
 ## Develop
 
