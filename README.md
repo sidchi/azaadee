@@ -6,8 +6,8 @@ A free, ad-free document reader for readers in India that works offline, startin
 desktop first and Android soon after. Your documents stay on your device.
 
 > **Status:** early. It opens a PDF from the file dialog or by drag and drop, shows it as one continuous
-> scroll with zoom and page thumbnails, and reopens recent documents where you left off. Search and
-> Indian-language support are next. See [ROADMAP.md](ROADMAP.md).
+> scroll with zoom, thumbnails and an outline, finds text, lets you select and copy it, and reopens recent
+> documents where you left off. Indian-language support is next. See [ROADMAP.md](ROADMAP.md).
 
 ## Principles
 
@@ -68,9 +68,36 @@ about as much as a 20-page one; the limits, and what is and is not yet measured,
 | `+` or `=`, `-` | Zoom in, out (Ctrl or Cmd also works) |
 | `0` | Actual size |
 | `a`, `w`, `p` | Automatic, fit width, fit page |
-| `t` | Show or hide thumbnails |
+| `t`, `o` | Show or hide thumbnails, the outline (in the same side panel) |
+| Ctrl/Cmd + `F`, or `/` | Search |
+| `Enter` / `Shift`+`Enter` in the search box | Next / previous match |
+| `Esc` | Close search |
 
 Type a number in the page box to jump to a page. Keys are ignored while a field or menu has focus.
+
+## Search, selecting text and the outline
+
+```
+ type ─► 250 ms pause ─► for each page: PDF.js text ─► fold case and white space ─► matches + rectangles
+                          └ read, matched and dropped; nothing is indexed or stored ┘
+ selection: PDF.js text layer (invisible spans) over each drawn page, so the web view's own select and copy work
+```
+
+- **Search covers the whole document** a page at a time, so the first match appears at once and a long file
+  never blocks the reader. Typing again abandons the search in progress. The count shows `+` after 5,000
+  matches, where it stops.
+- **Matching** ignores case, treats any run of white space (including the line breaks a PDF never stores) as
+  one space, finds words that a PDF has split into pieces, and ignores soft hyphens. Indic-script
+  normalization comes with the Indian-language work (roadmap item 6); `fold` in `src/search/find.ts` is where
+  it plugs in.
+- **Highlights** are drawn as rectangles over the page, placed from each text run's box. Inside a run, the
+  position is proportional to the character count, which is close for most fonts but not exact for
+  proportional ones; the selected match also scrolls into view when it is not already visible.
+- **Selecting and copying text** works across the pages that are drawn. A page scrolled far out of the window
+  loses its text layer (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)), and with it any selection on it.
+- **The outline** lists the document's table of contents, nested, and jumps to the page each entry names.
+  Entries that point outside the document (web links) are shown disabled: the reader never follows a link.
+- **Scanned documents** have no text to search or select. Recognizing text in them is not planned for v1.
 
 ## Recent documents
 
