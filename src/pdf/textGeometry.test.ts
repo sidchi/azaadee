@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { multiply, runBox, type Matrix } from "./textGeometry";
+import { multiply, runBox, toMatrix, type Matrix } from "./textGeometry";
 
 // A 200 × 300 page at scale 1: PDF y runs upwards, the screen's runs downwards.
 const upright: Matrix = [1, 0, 0, -1, 0, 300];
@@ -35,5 +35,13 @@ describe("multiply", () => {
   it("applies the first matrix and then the second", () => {
     const moved = multiply([1, 0, 0, 1, 10, 20], [2, 0, 0, 2, 0, 0]);
     expect(moved).toEqual([2, 0, 0, 2, 10, 20]);
+  });
+});
+
+describe("toMatrix", () => {
+  it("passes six numbers through and falls back to the identity otherwise", () => {
+    expect(toMatrix([1, 2, 3, 4, 5, 6])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(toMatrix([1, 2, 3])).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(toMatrix([1, 2, 3, 4, 5, Number.NaN])).toEqual([1, 0, 0, 1, 0, 0]);
   });
 });

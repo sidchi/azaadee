@@ -2,6 +2,14 @@ import type { Rect } from "./textTypes";
 
 export type Matrix = readonly [number, number, number, number, number, number];
 
+/** A matrix from PDF.js, which types them as plain arrays. Anything but six numbers is the identity. */
+export function toMatrix(values: readonly number[]): Matrix {
+  const [a, b, c, d, e, f] = values;
+  return values.length === 6 && [a, b, c, d, e, f].every(Number.isFinite)
+    ? [a ?? 1, b ?? 0, c ?? 0, d ?? 1, e ?? 0, f ?? 0]
+    : [1, 0, 0, 1, 0, 0];
+}
+
 /** `first` applied, then `second`, in PDF.js's row-vector convention (`Util.transform`). */
 export function multiply(second: Matrix, first: Matrix): Matrix {
   return [

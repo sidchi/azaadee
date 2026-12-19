@@ -22,6 +22,9 @@ function pdf(): PdfDocument {
     pageCount: 3,
     pageSize: () => Promise.resolve({ width: 200, height: 300 }),
     renderPage: () => ({ done: Promise.resolve(), cancel: () => undefined }),
+    pageText: () => Promise.resolve({ runs: [] }),
+    renderTextLayer: () => ({ done: Promise.resolve(), cancel: () => undefined }),
+    outline: () => Promise.resolve([]),
     close: vi.fn(() => Promise.resolve()),
   };
 }

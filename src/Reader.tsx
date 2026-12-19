@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PdfDocument } from "./pdf/pdfDocument";
+import type { OutlineEntry, PdfDocument } from "./pdf/pdfDocument";
 import { OVERSCAN_PAGES, WINDOW_PIXEL_BUDGET } from "./reader/budget";
 import {
   anchorAt,
@@ -12,10 +12,14 @@ import {
   type Anchor,
   type Layout,
 } from "./reader/layout";
+import { Outline } from "./reader/Outline";
 import { PageView } from "./reader/PageView";
+import { SearchBar } from "./reader/SearchBar";
 import { actionFor, type ReaderAction } from "./reader/shortcuts";
 import { Thumbnails } from "./reader/Thumbnails";
 import { usePageSizes } from "./reader/usePageSizes";
+import { useSearch } from "./search/useSearch";
+import type { Match } from "./search/find";
 import { useScrollArea } from "./reader/useScrollArea";
 import {
   clampFactor,
@@ -58,8 +62,28 @@ export function Reader({
 }: ReaderProps) {
   const { pageCount } = document;
   const [mode, setMode] = useState<ZoomMode>({ kind: "auto" });
-  const [showThumbnails, setShowThumbnails] = useState(false);
+  const [sidebar, setSidebar] = useState<"thumbnails" | "outline" | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [outline, setOutline] = useState<readonly OutlineEntry[]>([]);
   const sizes = usePageSizes(document);
+  const search = useSearch(document);
+
+  useEffect(() => {
+    let current = true;
+    document.outline().then(
+      (entries) => {
+        if (current) {
+          setOutline(entries);
+        }
+      },
+      (error: unknown) => {
+        console.error("Could not read the outline", error);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [document]);
 
   // Where the reader is looking, in terms that survive the pages changing size (zoom, window resize, a
   // page turning out larger than assumed). Updated by scroll events only.
@@ -115,6 +139,34 @@ export function Reader({
     [layout, scrollTo],
   );
 
+  // Take the reader to the selected match, but only when asked (a step or the first result), not whenever
+  // the layout moves. The scroll is left alone if the match is already in view.
+  const revealSelected = useRef<() => void>(undefined);
+  useEffect(() => {
+    revealSelected.current = () => {
+      const match = search.matches[search.selected];
+      const rect = match?.rects[0];
+      if (!match || !rect) {
+        return;
+      }
+      const box = layout.boxes[match.page - 1];
+      if (!box) {
+        return;
+      }
+      const scale = box.width / sizes.sizeOf(match.page).width;
+      const y = topOf(layout, match.page) + rect.y * scale;
+      const height = rect.height * scale;
+      if (y < area.top || y + height > area.top + area.height) {
+        scrollTo(Math.max(0, y - area.height / 3));
+      }
+    };
+  });
+  useEffect(() => {
+    if (search.revision > 0) {
+      revealSelected.current?.();
+    }
+  }, [search.revision]);
+
   const currentFactor = useCallback((): number => {
     const box = layout.boxes[page - 1];
     return box ? factorOf(box.width, sizes.sizeOf(page)) : 1;
@@ -143,11 +195,23 @@ export function Reader({
           setMode({ kind: action.mode });
           break;
         case "thumbnails":
-          setShowThumbnails((shown) => !shown);
+          setSidebar((shown) => (shown === "thumbnails" ? null : "thumbnails"));
+          break;
+        case "outline":
+          if (outline.length > 0) {
+            setSidebar((shown) => (shown === "outline" ? null : "outline"));
+          }
+          break;
+        case "search":
+          setSearching(true);
+          break;
+        case "escape":
+          setSearching(false);
+          search.setQuery("");
           break;
       }
     },
-    [currentFactor, goTo, page, pageCount, zoomTo],
+    [currentFactor, goTo, outline.length, page, pageCount, search, zoomTo],
   );
 
   useEffect(() => {
@@ -191,6 +255,7 @@ export function Reader({
   }, [scroller]);
 
   const contentWidth = Math.max(area.width, layout.maxWidth + 2 * PAGE_PADDING);
+  const selectedMatch: Match | undefined = search.matches[search.selected];
   const pages = [];
   for (let number = range.first; number <= range.last; number++) {
     const box = layout.boxes[number - 1];
@@ -206,6 +271,9 @@ export function Reader({
           width={box.width}
           height={box.height}
           ready={sizes.isKnown(number)}
+          matches={search.byPage.get(number)}
+          selected={selectedMatch}
+          scale={box.width / sizes.sizeOf(number).width}
         />,
       );
     }
@@ -223,12 +291,36 @@ export function Reader({
         <h1 title={name}>{name}</h1>
         <button
           type="button"
-          aria-pressed={showThumbnails}
+          aria-pressed={sidebar === "thumbnails"}
           onClick={() => {
             perform({ type: "thumbnails" });
           }}
         >
           Thumbnails
+        </button>
+        {outline.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={sidebar === "outline"}
+            onClick={() => {
+              perform({ type: "outline" });
+            }}
+          >
+            Outline
+          </button>
+        )}
+        <button
+          type="button"
+          aria-pressed={searching}
+          onClick={() => {
+            if (searching) {
+              perform({ type: "escape" });
+            } else {
+              perform({ type: "search" });
+            }
+          }}
+        >
+          Search
         </button>
         <div className="zoom" role="group" aria-label="Zoom">
           <button
@@ -296,10 +388,21 @@ export function Reader({
           </button>
         </nav>
       </header>
+      {searching && (
+        <SearchBar
+          search={search}
+          pageCount={pageCount}
+          onClose={() => {
+            perform({ type: "escape" });
+            scroller.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <div className="reader-body">
-        {showThumbnails && (
+        {sidebar === "thumbnails" && (
           <Thumbnails document={document} sizes={sizes} current={page} onSelect={goTo} />
         )}
+        {sidebar === "outline" && <Outline entries={outline} onSelect={goTo} />}
         <div
           className="pages"
           ref={scroller}

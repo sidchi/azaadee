@@ -8,7 +8,7 @@ import { getDocument, GlobalWorkerOptions, TextLayer } from "pdfjs-dist/legacy/b
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { MAX_CANVAS_PIXELS } from "./limits";
 import { PdfError } from "./pdfError";
-import { runBox, type Matrix } from "./textGeometry";
+import { runBox, toMatrix } from "./textGeometry";
 import type { OutlineEntry, PageText, TextRun } from "./textTypes";
 
 export type { OutlineEntry, PageText, Rect, TextRun } from "./textTypes";
@@ -119,7 +119,7 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDocument> {
         throw toPdfError(error);
       });
       try {
-        const viewport = page.getViewport({ scale: 1 }).transform as Matrix;
+        const viewport = toMatrix(page.getViewport({ scale: 1 }).transform);
         const runs: TextRun[] = [];
         for (const item of (await page.getTextContent()).items) {
           if (!("str" in item)) {
@@ -132,7 +132,12 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDocument> {
             }
             continue;
           }
-          const box = runBox(viewport, item.transform as Matrix, item.width, item.height);
+          const box = runBox(
+            viewport,
+            toMatrix(item.transform as number[]),
+            item.width,
+            item.height,
+          );
           runs.push({ text: item.str, ...box, endsLine: item.hasEOL });
         }
         return { runs };
@@ -200,7 +205,8 @@ export async function openPdf(data: ArrayBuffer): Promise<PdfDocument> {
             break;
           }
           const page = item.dest ? await pageOf(item.dest).catch(() => null) : null;
-          const children = depth < MAX_OUTLINE_DEPTH ? await convert(item.items, depth + 1) : [];
+          const children =
+            depth < MAX_OUTLINE_DEPTH ? await convert(item.items as typeof root, depth + 1) : [];
           entries.push({ title: item.title.trim() || "Untitled", page, children });
         }
         return entries;

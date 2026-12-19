@@ -291,3 +291,108 @@ input {
 .recents-confirm p {
   width: 100%;
 }
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.search-bar input {
+  flex: 0 1 20rem;
+  min-width: 8rem;
+}
+
+.search-bar output {
+  min-width: 6rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.outline {
+  flex: none;
+  width: 14rem;
+  overflow: auto;
+  padding: 0.5rem;
+  border-right: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.outline ul {
+  margin: 0;
+  padding: 0 0 0 0.85rem;
+  list-style: none;
+}
+
+.outline > ul {
+  padding-left: 0;
+}
+
+.outline button {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0.2rem 0.25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.outline button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.outline button:not(:disabled):hover {
+  background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+/* Matches are tinted with multiply so that the text underneath stays dark and readable. */
+.highlight {
+  position: absolute;
+  background: rgb(255 214 0 / 55%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.highlight[data-selected="true"] {
+  background: rgb(255 130 0 / 70%);
+  outline: 2px solid rgb(200 80 0);
+}
+
+/* The selectable text over each page. PDF.js positions and sizes the spans; these rules make them
+   invisible and keep them aligned with the drawing. */
+.textLayer {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+}
+
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer ::selection {
+  background: rgb(0 0 255 / 25%);
+}
+
+.textLayer br::selection {
+  background: transparent;
+}
+
+.textLayer .endOfContent {
+  display: none;
+}
