@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PageSize, PdfDocument } from "./pdf/pdfDocument";
+import type { OutlineEntry, PageSize, PageText, PdfDocument } from "./pdf/pdfDocument";
 import { Reader } from "./Reader";
 import { stubViewport } from "./test/viewport";
 
@@ -29,6 +29,8 @@ function setUp(
     pageSize?: (page: number) => PageSize;
     initialPage?: number;
     onPageChange?: (page: number) => void;
+    text?: (page: number) => PageText;
+    outline?: OutlineEntry[];
   } = {},
 ) {
   const cancel = vi.fn();
@@ -36,6 +38,11 @@ function setUp(
     done: page === options.brokenPage ? Promise.reject(new Error("bad page")) : Promise.resolve(),
     cancel,
   }));
+  const renderTextLayer = vi.fn<PdfDocument["renderTextLayer"]>(() => ({
+    done: Promise.resolve(),
+    cancel: vi.fn(),
+  }));
+  const pageText = vi.fn((page: number) => Promise.resolve(options.text?.(page) ?? { runs: [] }));
   const pageSize = vi.fn((page: number) =>
     Promise.resolve(options.pageSize?.(page) ?? { width: 200, height: 300 }),
   );
@@ -43,6 +50,9 @@ function setUp(
     pageCount: options.pageCount ?? 5,
     pageSize,
     renderPage,
+    pageText,
+    renderTextLayer,
+    outline: () => Promise.resolve(options.outline ?? []),
     close: () => Promise.resolve(),
   };
   const view = render(
@@ -58,7 +68,7 @@ function setUp(
   const drawn = () => new Set(renderPage.mock.calls.map(([page]) => page));
   const widthsOf = (page: number) =>
     renderPage.mock.calls.filter(([drawnPage]) => drawnPage === page).map(([, , width]) => width);
-  return { ...view, renderPage, pageSize, cancel, drawn, widthsOf };
+  return { ...view, renderPage, renderTextLayer, pageText, pageSize, cancel, drawn, widthsOf };
 }
 
 /** Lets page sizes arrive, scroll events fire and the drawing that follows begin. */
@@ -447,5 +457,309 @@ describe("Reader: resuming", () => {
     await show({ pageCount: 50, initialPage: 30, onPageChange });
 
     expect(onPageChange).not.toHaveBeenCalledWith(1);
+  });
+});
+
+/** A page whose text is one run, 10 PDF units per character, 20 units from the left and 100 from the top. */
+function textOf(content: (page: number) => string | undefined) {
+  return (page: number): PageText => {
+    const text = content(page);
+    return {
+      runs: text
+        ? [
+            {
+              text,
+              x: 20,
+              y: 100,
+              width: text.length * 10,
+              height: 12,
+              horizontal: true,
+              endsLine: false,
+            },
+          ]
+        : [],
+    };
+  };
+}
+
+describe("Reader: selectable text", () => {
+  it("lays invisible text over each drawn page at the page's width", async () => {
+    const { renderTextLayer } = await show({ pageCount: 3 });
+
+    const drawnPages = renderTextLayer.mock.calls.map(([page]) => page).sort();
+    expect(drawnPages).toEqual([1, 2, 3]);
+    expect(renderTextLayer.mock.calls[0]?.[2]).toBe(267);
+    expect(document.querySelectorAll(".page-slot .textLayer")).toHaveLength(3);
+  });
+
+  it("does not lay text over pages far from the window", async () => {
+    const { renderTextLayer } = await show({ pageCount: 20_000 });
+
+    expect(new Set(renderTextLayer.mock.calls.map(([page]) => page))).toEqual(
+      new Set([1, 2, 3, 4]),
+    );
+  });
+});
+
+describe("Reader: search", () => {
+  // Pages 2 and 4 say "alpha"; page 4 says it twice. At 4/3 scale a match starts 26⅔ pixels in.
+  const text = textOf((page) =>
+    page === 2 ? "an alpha" : page === 4 ? "alpha beta Alpha" : undefined,
+  );
+  const box = () => screen.getByRole("searchbox", { name: "Search in document" });
+  const result = () => screen.getByRole("status", { name: "Search result" });
+  const highlights = () => [...document.querySelectorAll<HTMLElement>(".highlight")];
+  const selectedHighlights = () => highlights().filter((node) => node.dataset.selected === "true");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function search(query: string) {
+    fireEvent.change(box(), { target: { value: query } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await settle();
+  }
+
+  async function open(options: Parameters<typeof setUp>[0] = {}) {
+    const view = await show({ text, ...options });
+    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    return view;
+  }
+
+  it("opens on Ctrl+F or the Search button, ready to type, and closes on Escape", async () => {
+    await show({ text });
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "f", metaKey: true });
+    expect(screen.getByRole("search")).toBeInTheDocument();
+    expect(box()).toHaveFocus();
+
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(box()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close search" }));
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+  });
+
+  it("does not treat typing in the box as reader shortcuts", async () => {
+    await open();
+
+    fireEvent.keyDown(box(), { key: "t" });
+    fireEvent.keyDown(box(), { key: "End" });
+
+    expect(screen.queryByRole("region", { name: "Thumbnails" })).not.toBeInTheDocument();
+    expect(field()).toHaveValue("1");
+  });
+
+  it("finds matches on every page, whatever the case, and counts them", async () => {
+    await open();
+
+    await search("ALPHA");
+
+    expect(result()).toHaveTextContent("1 of 3");
+  });
+
+  it("waits for a pause in typing before searching", async () => {
+    const { pageText } = await open();
+
+    fireEvent.change(box(), { target: { value: "al" } });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    fireEvent.change(box(), { target: { value: "alp" } });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(pageText).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    await settle();
+    expect(pageText).toHaveBeenCalled();
+  });
+
+  it("highlights matches on the pages in view, and the selected one differently", async () => {
+    await open();
+
+    await search("alpha");
+
+    // Only page 2 is within the window of 5 short pages' first screens; page 4's matches are drawn too,
+    // since the overscan covers it. Page 2 has one match, page 4 two.
+    expect(highlights()).toHaveLength(3);
+    expect(selectedHighlights()).toHaveLength(1);
+    const [selected] = selectedHighlights();
+    expect(selected?.closest(".page-slot")).toHaveAttribute("data-page", "2");
+    // "an alpha": the match starts at the third character, 20 units + 30, at a scale of 4/3.
+    expect(parseFloat(selected?.style.left ?? "")).toBeCloseTo((20 + 30) * (4 / 3));
+    expect(parseFloat(selected?.style.top ?? "")).toBeCloseTo(100 * (4 / 3));
+    expect(parseFloat(selected?.style.width ?? "")).toBeCloseTo(50 * (4 / 3));
+  });
+
+  it("steps through matches with Enter and Shift+Enter, wrapping at both ends", async () => {
+    await open();
+    await search("alpha");
+
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(result()).toHaveTextContent("2 of 3");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(result()).toHaveTextContent("3 of 3");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(result()).toHaveTextContent("1 of 3");
+    fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
+    expect(result()).toHaveTextContent("3 of 3");
+    fireEvent.click(screen.getByRole("button", { name: "Previous match" }));
+    expect(result()).toHaveTextContent("2 of 3");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(result()).toHaveTextContent("3 of 3");
+  });
+
+  it("scrolls to a match that is out of view, and leaves the scroll alone when it is in view", async () => {
+    await open({ pageCount: 8 });
+    await search("alpha");
+    // The first match is on page 2, already in view, so nothing moved.
+    expect(pages().scrollTop).toBe(0);
+
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await settle();
+    // The second match is on page 4: its line sits 100 × 4/3 below the page's top, and is placed a third
+    // of the way down the window.
+    expect(pages().scrollTop).toBeCloseTo(top(4) + 100 * (4 / 3) - 200);
+    expect(field()).toHaveValue("4");
+  });
+
+  it("says when nothing matches, and offers no stepping", async () => {
+    await open();
+
+    await search("zeta");
+
+    expect(result()).toHaveTextContent("No matches");
+    expect(highlights()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Next match" })).toBeDisabled();
+  });
+
+  it("shows progress while the pages are still being read", async () => {
+    const pageText = vi.fn((page: number) =>
+      page <= 2 ? Promise.resolve(text(page)) : new Promise<PageText>(() => undefined),
+    );
+    // The shared helper's text source always settles, so this builds its own, which stalls on page 3.
+    const view = render(
+      <Reader
+        name="a.pdf"
+        document={{
+          pageCount: 6,
+          pageSize: () => Promise.resolve({ width: 200, height: 300 }),
+          renderPage: () => ({ done: Promise.resolve(), cancel: vi.fn() }),
+          renderTextLayer: () => ({ done: Promise.resolve(), cancel: vi.fn() }),
+          outline: () => Promise.resolve([]),
+          pageText,
+          close: () => Promise.resolve(),
+        }}
+        onOpen={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    await settle();
+    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+
+    await search("nothing here");
+
+    expect(result()).toHaveTextContent("Searching… 2 of 6 pages");
+    view.unmount();
+  });
+
+  it("keeps searching after a page whose text cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { pageText } = await open();
+    pageText.mockImplementation((page) =>
+      page === 1 ? Promise.reject(new Error("damaged")) : Promise.resolve(text(page)),
+    );
+
+    await search("alpha");
+
+    expect(result()).toHaveTextContent("1 of 3");
+  });
+
+  it("stops at 5,000 matches and says there may be more", async () => {
+    const many = textOf(() => "a ".repeat(6000));
+    await open({ pageCount: 3, text: many });
+
+    await search("a");
+
+    expect(result()).toHaveTextContent("1 of 5000+");
+  });
+
+  it("clears the highlights when the search is closed", async () => {
+    await open();
+    await search("alpha");
+    expect(highlights().length).toBeGreaterThan(0);
+
+    fireEvent.keyDown(box(), { key: "Escape" });
+
+    expect(highlights()).toHaveLength(0);
+  });
+
+  it("stops highlighting when the text is cleared, without waiting for the pause", async () => {
+    await open();
+    await search("alpha");
+
+    fireEvent.change(box(), { target: { value: "" } });
+
+    expect(highlights()).toHaveLength(0);
+    expect(result()).toHaveTextContent("");
+  });
+});
+
+describe("Reader: outline", () => {
+  const outline: OutlineEntry[] = [
+    {
+      title: "Part I",
+      page: 2,
+      children: [{ title: "Chapter 1", page: 4, children: [] }],
+    },
+    { title: "Elsewhere", page: null, children: [] },
+  ];
+
+  it("has no Outline button for a document without one", async () => {
+    await show();
+
+    expect(screen.queryByRole("button", { name: "Outline" })).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "o" });
+    expect(screen.queryByRole("navigation", { name: "Outline" })).not.toBeInTheDocument();
+  });
+
+  it("lists the entries, nested, and goes to the page an entry points to", async () => {
+    await show({ outline });
+
+    fireEvent.click(screen.getByRole("button", { name: "Outline" }));
+    const panel = screen.getByRole("navigation", { name: "Outline" });
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(3);
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Chapter 1" }));
+    await settle();
+
+    expect(pages().scrollTop).toBeCloseTo(top(4));
+    expect(field()).toHaveValue("4");
+  });
+
+  it("shows entries that point outside the document, but disabled", async () => {
+    await show({ outline });
+    fireEvent.keyDown(window, { key: "o" });
+
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toBeDisabled();
+  });
+
+  it("shares the side panel with the thumbnails", async () => {
+    await show({ outline });
+
+    fireEvent.keyDown(window, { key: "o" });
+    fireEvent.keyDown(window, { key: "t" });
+    expect(screen.queryByRole("navigation", { name: "Outline" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Thumbnails" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "o" });
+    expect(screen.queryByRole("region", { name: "Thumbnails" })).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "o" });
+    expect(screen.queryByRole("navigation", { name: "Outline" })).not.toBeInTheDocument();
   });
 });

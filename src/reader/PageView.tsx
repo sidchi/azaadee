@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import type { PdfDocument } from "../pdf/pdfDocument";
+import type { Match } from "../search/find";
 import { PageCanvas } from "./PageCanvas";
+import { TextLayer } from "./TextLayer";
 
 interface PageViewProps {
   document: PdfDocument;
@@ -11,6 +13,11 @@ interface PageViewProps {
   width: number;
   height: number;
   ready: boolean;
+  /** Search matches on this page, and the selected one if it is here. */
+  matches?: readonly Match[];
+  selected?: Match;
+  /** CSS pixels per PDF unit, to place the highlights. */
+  scale: number;
 }
 
 /**
@@ -18,7 +25,7 @@ interface PageViewProps {
  * gets a fresh try when the reader scrolls back to it.
  */
 export const PageView = memo(function PageView(props: PageViewProps) {
-  const { page, top, left, width, height } = props;
+  const { page, top, left, width, height, matches, selected, scale } = props;
   const [failed, setFailed] = useState(false);
 
   return (
@@ -34,6 +41,23 @@ export const PageView = memo(function PageView(props: PageViewProps) {
           setFailed(true);
         }}
       />
+      {matches?.map((match) =>
+        match.rects.map((rect, index) => (
+          <div
+            key={`${String(match.start)}-${String(index)}`}
+            className="highlight"
+            data-selected={match === selected ? "true" : undefined}
+            aria-hidden="true"
+            style={{
+              left: rect.x * scale,
+              top: rect.y * scale,
+              width: rect.width * scale,
+              height: rect.height * scale,
+            }}
+          />
+        )),
+      )}
+      <TextLayer document={props.document} page={page} width={width} ready={props.ready} />
     </div>
   );
 });
