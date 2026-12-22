@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "./i18n/I18n";
 import { clearHistory, recentDocuments, removeRecent, type RecentDocument } from "./library";
 
 /**
@@ -6,9 +7,10 @@ import { clearHistory, recentDocuments, removeRecent, type RecentDocument } from
  * history is a convenience, and opening files works without it.
  */
 export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void }) {
+  const { t } = useI18n();
   const [entries, setEntries] = useState<readonly RecentDocument[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"remove" | "clear" | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -34,7 +36,7 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
       setEntries((shown) => shown.filter((entry) => entry.id !== id));
     } catch (failure) {
       console.error("Could not remove a history entry", failure);
-      setError("That document could not be removed from the list. Try again.");
+      setError("remove");
     }
   };
 
@@ -46,7 +48,7 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
       setEntries([]);
     } catch (failure) {
       console.error("Could not clear the reading history", failure);
-      setError("The history could not be cleared. Try again.");
+      setError("clear");
     }
     setConfirming(false);
   };
@@ -57,7 +59,7 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
 
   return (
     <section className="recents" aria-labelledby="recents-heading">
-      <h2 id="recents-heading">Recent</h2>
+      <h2 id="recents-heading">{t.recent}</h2>
       <ul>
         {entries.map((entry) => (
           <li key={entry.id}>
@@ -69,13 +71,11 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
               }}
             >
               <span className="recent-name">{entry.name}</span>
-              <span className="recent-page">
-                Page {entry.page} of {entry.pageCount}
-              </span>
+              <span className="recent-page">{t.recentPage(entry.page, entry.pageCount)}</span>
             </button>
             <button
               type="button"
-              aria-label={`Remove ${entry.name} from recent documents`}
+              aria-label={t.removeRecent(entry.name)}
               onClick={() => {
                 void remove(entry.id);
               }}
@@ -86,15 +86,15 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
         ))}
       </ul>
       {confirming ? (
-        <div className="recents-confirm" role="group" aria-label="Clear history">
-          <p>Forget all recent documents and your place in them? Your files are not deleted.</p>
+        <div className="recents-confirm" role="group" aria-label={t.clearHistoryGroup}>
+          <p>{t.clearHistoryPrompt}</p>
           <button
             type="button"
             onClick={() => {
               void clear();
             }}
           >
-            Clear history
+            {t.clearHistoryConfirm}
           </button>
           <button
             type="button"
@@ -103,7 +103,7 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
               setConfirming(false);
             }}
           >
-            Cancel
+            {t.cancel}
           </button>
         </div>
       ) : (
@@ -113,12 +113,12 @@ export function Recents({ onOpen }: { onOpen: (entry: RecentDocument) => void })
             setConfirming(true);
           }}
         >
-          Clear history…
+          {t.clearHistoryStart}
         </button>
       )}
       {error && (
         <p className="error" role="alert">
-          {error}
+          {error === "remove" ? t.removeRecentFailed : t.clearHistoryFailed}
         </p>
       )}
     </section>

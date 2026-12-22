@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useI18n } from "../i18n/I18n";
 import type { PdfDocument } from "../pdf/pdfDocument";
 import { OVERSCAN_PAGES, THUMBNAIL_WIDTH, WINDOW_PIXEL_BUDGET } from "./budget";
 import { buildLayout, renderWindow, topOf, type Layout } from "./layout";
@@ -21,6 +22,7 @@ interface ThumbnailsProps {
 /** A strip of small pages, laid out and windowed the same way as the main scroll. */
 export function Thumbnails({ document, sizes, current, onSelect }: ThumbnailsProps) {
   const { pageCount } = document;
+  const { t } = useI18n();
   const { element: strip, area, reveal } = useScrollArea();
   const layoutRef = useRef<Layout | null>(null);
 
@@ -75,7 +77,7 @@ export function Thumbnails({ document, sizes, current, onSelect }: ThumbnailsPro
         key={page}
         type="button"
         className="thumbnail"
-        aria-label={`Go to page ${String(page)}`}
+        aria-label={t.goToPage(page)}
         aria-current={page === current ? "page" : undefined}
         style={{ top: topOf(layout, page), height: box.height }}
         onClick={() => {
@@ -95,7 +97,7 @@ export function Thumbnails({ document, sizes, current, onSelect }: ThumbnailsPro
   }
 
   return (
-    <div className="thumbnails" role="region" aria-label="Thumbnails" ref={strip}>
+    <div className="thumbnails" role="region" aria-label={t.thumbnails} ref={strip}>
       <div className="thumbnails-inner" style={{ height: layout.height }}>
         {items}
       </div>

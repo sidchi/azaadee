@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "./i18n/I18n";
 import type { OutlineEntry, PdfDocument } from "./pdf/pdfDocument";
 import { OVERSCAN_PAGES, WINDOW_PIXEL_BUDGET } from "./reader/budget";
 import {
@@ -61,6 +62,7 @@ export function Reader({
   onClose,
 }: ReaderProps) {
   const { pageCount } = document;
+  const { t } = useI18n();
   const [mode, setMode] = useState<ZoomMode>({ kind: "auto" });
   const [sidebar, setSidebar] = useState<"thumbnails" | "outline" | null>(null);
   const [searching, setSearching] = useState(false);
@@ -283,10 +285,10 @@ export function Reader({
     <main className="reader">
       <header>
         <button type="button" onClick={onClose}>
-          Close
+          {t.close}
         </button>
         <button type="button" onClick={onOpen}>
-          Open…
+          {t.open}
         </button>
         <h1 title={name}>{name}</h1>
         <button
@@ -296,7 +298,7 @@ export function Reader({
             perform({ type: "thumbnails" });
           }}
         >
-          Thumbnails
+          {t.thumbnails}
         </button>
         {outline.length > 0 && (
           <button
@@ -306,7 +308,7 @@ export function Reader({
               perform({ type: "outline" });
             }}
           >
-            Outline
+            {t.outline}
           </button>
         )}
         <button
@@ -320,12 +322,12 @@ export function Reader({
             }
           }}
         >
-          Search
+          {t.search}
         </button>
-        <div className="zoom" role="group" aria-label="Zoom">
+        <div className="zoom" role="group" aria-label={t.zoomGroup}>
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={t.zoomOut}
             onClick={() => {
               perform({ type: "zoom", direction: -1 });
             }}
@@ -333,7 +335,7 @@ export function Reader({
             −
           </button>
           <select
-            aria-label="Zoom mode"
+            aria-label={t.zoomMode}
             value={mode.kind}
             onChange={(event) => {
               const kind = event.target.value;
@@ -347,27 +349,27 @@ export function Reader({
               }
             }}
           >
-            <option value="auto">Automatic</option>
-            <option value="fit-width">Fit width</option>
-            <option value="fit-page">Fit page</option>
-            <option value="actual">Actual size</option>
+            <option value="auto">{t.zoomAuto}</option>
+            <option value="fit-width">{t.zoomFitWidth}</option>
+            <option value="fit-page">{t.zoomFitPage}</option>
+            <option value="actual">{t.zoomActual}</option>
             {mode.kind === "custom" && <option value="custom">{describeZoom(mode.factor)}</option>}
           </select>
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={t.zoomIn}
             onClick={() => {
               perform({ type: "zoom", direction: 1 });
             }}
           >
             +
           </button>
-          <output aria-label="Current zoom">{describeZoom(currentFactor())}</output>
+          <output aria-label={t.currentZoom}>{describeZoom(currentFactor())}</output>
         </div>
-        <nav aria-label="Pages">
+        <nav aria-label={t.pagesNav}>
           <button
             type="button"
-            aria-label="Previous page"
+            aria-label={t.previousPage}
             disabled={page === 1}
             onClick={() => {
               goTo(page - 1);
@@ -378,7 +380,7 @@ export function Reader({
           <PageNumber key={page} page={page} pageCount={pageCount} onChange={goTo} />
           <button
             type="button"
-            aria-label="Next page"
+            aria-label={t.nextPage}
             disabled={page === pageCount}
             onClick={() => {
               goTo(page + 1);
@@ -408,7 +410,7 @@ export function Reader({
           ref={scroller}
           tabIndex={0}
           role="region"
-          aria-label="Document pages"
+          aria-label={t.documentPages}
         >
           <div className="pages-inner" style={{ width: contentWidth, height: layout.height }}>
             {pages}
@@ -421,6 +423,7 @@ export function Reader({
 
 /** The editable page number. A typed value takes effect on Enter or when the field loses focus. */
 function PageNumber(props: { page: number; pageCount: number; onChange: (page: number) => void }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(String(props.page));
   const commit = () => {
     const typed = Number(draft);
@@ -438,7 +441,7 @@ function PageNumber(props: { page: number; pageCount: number; onChange: (page: n
       }}
     >
       <input
-        aria-label="Page number"
+        aria-label={t.pageNumber}
         inputMode="numeric"
         value={draft}
         onChange={(event) => {
@@ -446,7 +449,7 @@ function PageNumber(props: { page: number; pageCount: number; onChange: (page: n
         }}
         onBlur={commit}
       />
-      <span> of {props.pageCount}</span>
+      <span>{t.ofPageCount(props.pageCount)}</span>
     </form>
   );
 }
