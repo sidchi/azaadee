@@ -5,7 +5,7 @@ A free, ad-free document reader for the Indian market that works offline, starti
 - [x] 3. Reading experience: virtualized continuous scroll, zoom and fit modes, thumbnails, keyboard shortcuts, a documented performance budget for large files
 - [x] 4. Library: recent documents and resume at last page, stored locally in SQLite with migrations, remove and clear history
 - [x] 5. Search and text: in-document search with highlighted matches, text selection and copy, outline navigation
-- [ ] 6. Indian languages: UI in English and Hindi with an extensible message catalog, bundled Noto fonts, search that handles Indic Unicode normalization
+- [x] 6. Indian languages: UI in English and Hindi with an extensible message catalog, bundled Noto fonts, search that handles Indic Unicode normalization
 - [ ] 7. Bookmarks and highlights: stored beside the library without modifying the original file, export and import
 - [ ] 8. Android: Tauri mobile build, "Open with" file intents, touch gestures, APK size budget checked in CI
 - [ ] 9. Accessibility and low-end devices: dark and sepia modes, read-aloud with system text-to-speech, memory limits for large documents

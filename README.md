@@ -7,7 +7,8 @@ desktop first and Android soon after. Your documents stay on your device.
 
 > **Status:** early. It opens a PDF from the file dialog or by drag and drop, shows it as one continuous
 > scroll with zoom, thumbnails and an outline, finds text, lets you select and copy it, and reopens recent
-> documents where you left off. Indian-language support is next. See [ROADMAP.md](ROADMAP.md).
+> documents where you left off. The interface is available in English and Hindi, and search understands
+> Hindi spelling variants. See [ROADMAP.md](ROADMAP.md).
 
 ## Principles
 
@@ -87,9 +88,10 @@ Type a number in the page box to jump to a page. Keys are ignored while a field 
   never blocks the reader. Typing again abandons the search in progress. The count shows `+` after 5,000
   matches, where it stops.
 - **Matching** ignores case, treats any run of white space (including the line breaks a PDF never stores) as
-  one space, finds words that a PDF has split into pieces, and ignores soft hyphens. Indic-script
-  normalization comes with the Indian-language work (roadmap item 6); `fold` in `src/search/find.ts` is where
-  it plugs in.
+  one space, finds words that a PDF has split into pieces, and ignores soft hyphens. For Indic scripts it
+  also treats the usual spelling variants as one: with or without a nukta (आज़ादी finds आजादी and the
+  reverse), chandrabindu and anusvara (माँ, मां), joiners, and Devanagari, Bengali, Tamil and other digits
+  as 0-9 (a search for 2026 finds २०२६). See [docs/LANGUAGES.md](docs/LANGUAGES.md).
 - **Highlights** are drawn as rectangles over the page, placed from each text run's box. Inside a run, the
   position is proportional to the character count, which is close for most fonts but not exact for
   proportional ones; the selected match also scrolls into view when it is not already visible.
@@ -98,6 +100,14 @@ Type a number in the page box to jump to a page. Keys are ignored while a field 
 - **The outline** lists the document's table of contents, nested, and jumps to the page each entry names.
   Entries that point outside the document (web links) are shown disabled: the reader never follows a link.
 - **Scanned documents** have no text to search or select. Recognizing text in them is not planned for v1.
+
+## Languages
+
+The interface is in English or Hindi (हिन्दी). The first launch follows the system language; the language
+switcher on the home screen overrides it and the choice is remembered on the device. Messages live in one
+typed catalog per language (`src/i18n`), so a missing or mis-shaped translation fails type-checking. Noto
+Sans Devanagari is bundled, so Hindi looks the same on every machine and nothing is fetched.
+[docs/LANGUAGES.md](docs/LANGUAGES.md) explains how to add a language and what search normalizes.
 
 ## Recent documents
 
