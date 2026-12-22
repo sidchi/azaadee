@@ -1,8 +1,47 @@
+/*
+ * Noto Sans Devanagari (SIL Open Font License 1.1, see THIRD_PARTY_NOTICES.md), bundled so that Hindi looks
+ * the same on every machine and nothing is fetched. The range keeps it unused (so never loaded) until a
+ * Devanagari character is on screen. Latin text stays in the system font.
+ */
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-700-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
 :root {
   color-scheme: light dark;
-  /* System fonts only: nothing is fetched from the network. */
-  font-family: system-ui, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  /* The bundled font comes before the system's, so a Devanagari character never depends on what is installed. */
+  font-family: system-ui, "Noto Sans Devanagari", "Noto Sans", sans-serif;
   line-height: 1.5;
+}
+
+/* Devanagari has tall marks above and below the line: the default line height clips them in tight controls. */
+:lang(hi) {
+  line-height: 1.6;
+}
+
+.language {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  opacity: 0.85;
 }
 
 body {

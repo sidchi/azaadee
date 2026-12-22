@@ -7,7 +7,11 @@ export default defineConfig({
   plugins: [react(), pdfjsAssets()],
   clearScreen: false,
   // The PDF.js chunk is loaded from disk, and only once a document is opened.
-  build: { chunkSizeWarningLimit: 600 },
+  build: {
+    chunkSizeWarningLimit: 600,
+    // The CSP allows only files from the app itself, not data: URLs, so fonts must never be inlined.
+    assetsInlineLimit: 0,
+  },
   server: {
     port: 1420,
     strictPort: true,
