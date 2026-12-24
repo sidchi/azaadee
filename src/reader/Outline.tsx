@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n/I18n";
 import type { OutlineEntry } from "../pdf/pdfDocument";
 
 interface OutlineProps {
@@ -7,14 +8,16 @@ interface OutlineProps {
 
 /** The document's table of contents. Entries that point outside the document are shown but cannot be used. */
 export function Outline({ entries, onSelect }: OutlineProps) {
+  const { t } = useI18n();
   return (
-    <nav className="outline" aria-label="Outline">
+    <nav className="outline" aria-label={t.outline}>
       <OutlineList entries={entries} onSelect={onSelect} />
     </nav>
   );
 }
 
 function OutlineList({ entries, onSelect }: OutlineProps) {
+  const { t } = useI18n();
   return (
     <ul>
       {entries.map((entry, index) => (
@@ -22,9 +25,7 @@ function OutlineList({ entries, onSelect }: OutlineProps) {
           <button
             type="button"
             disabled={entry.page === null}
-            title={
-              entry.page === null ? entry.title : `${entry.title} (page ${String(entry.page)})`
-            }
+            title={entry.page === null ? entry.title : t.outlineEntry(entry.title, entry.page)}
             onClick={() => {
               if (entry.page !== null) {
                 onSelect(entry.page);

@@ -2,8 +2,8 @@
  * Finding text on a page, and where it sits.
  *
  * Matching is by Unicode code point, ignores case, and treats any run of white space (including a line
- * break, which a PDF does not store as a character) as one space. Indian-language normalization is a
- * separate step (roadmap item 6); this module is where it will plug in, through `fold`.
+ * break, which a PDF does not store as a character) as one space. Indic text is normalized as well (see
+ * `fold`), so that the different ways of typing and printing the same Hindi word find each other.
  */
 import type { PageText, Rect, TextRun } from "../pdf/textTypes";
 
@@ -27,16 +27,68 @@ export interface Folded {
 
 const SOFT_HYPHEN = "\u00ad";
 const WHITE_SPACE = /\s/u;
+/** Zero-width joiner and non-joiner: they pick a letter shape in Indic scripts (and Persian) but are not letters. */
+const JOINERS = new Set(["\u200c", "\u200d"]);
+/** The dot below a letter (क़ ज़ ड़ फ़). Typed or printed inconsistently, and rarely what tells two words apart. */
+const NUKTAS = new Set(["\u093c", "\u09bc", "\u0a3c", "\u0abc", "\u0b3c", "\u0cbc"]);
+const CANDRABINDU = "\u0901";
+const ANUSVARA = "\u0902";
+const INDIC_BLOCKS = [0x0900, 0x0dff] as const;
+/** The code point of the digit zero in each script whose digits readers type as 0-9. */
+const DIGIT_ZEROS = [
+  0x0660, 0x06f0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66,
+];
 
-/** Lower-cases, collapses white space to one space and drops soft hyphens, remembering where things were. */
+function asciiDigit(codePoint: number): string | null {
+  for (const zero of DIGIT_ZEROS) {
+    if (codePoint >= zero && codePoint <= zero + 9) {
+      return String(codePoint - zero);
+    }
+  }
+  return null;
+}
+
+/**
+ * What one character counts as when matching. Latin is lower-cased. Indic text is decomposed (so that a
+ * precomposed क़ and क followed by a nukta are the same, as are the two spellings of Bengali ো) and the
+ * candrabindu is read as the anusvara, which is how the two are interchanged in everyday Hindi (माँ, मां).
+ * Digits of Indic and Arabic scripts become 0-9, so "2026" finds "२०२६".
+ */
+function foldCharacter(character: string): string {
+  const codePoint = character.codePointAt(0) ?? 0;
+  const digit = asciiDigit(codePoint);
+  if (digit !== null) {
+    return digit;
+  }
+  if (codePoint >= INDIC_BLOCKS[0] && codePoint <= INDIC_BLOCKS[1]) {
+    return character.normalize("NFD").replace(CANDRABINDU, ANUSVARA);
+  }
+  return character.toLowerCase();
+}
+
+/**
+ * Makes text comparable and remembers where each character came from: lower-cases, collapses white space
+ * to one space, drops soft hyphens, joiners and nuktas, and applies the Indic rules of `foldCharacter`.
+ * A dropped joiner or nukta is counted as part of the character before it, so that a match that ends on
+ * that character highlights it whole.
+ */
 export function fold(source: string): Folded {
   const folded: Folded = { text: "", starts: [], ends: [] };
   let index = 0;
   let inSpace = false;
+  const extendPrevious = () => {
+    if (folded.ends.length > 0) {
+      folded.ends[folded.ends.length - 1] = index;
+    }
+  };
   for (const character of source) {
     const start = index;
     index += character.length;
     if (character === SOFT_HYPHEN) {
+      continue;
+    }
+    if (JOINERS.has(character)) {
+      extendPrevious();
       continue;
     }
     if (WHITE_SPACE.test(character)) {
@@ -51,9 +103,12 @@ export function fold(source: string): Folded {
       continue;
     }
     inSpace = false;
-    // Lower-casing can change the length (the Turkish dotted capital I becomes two characters).
-    const lower = character.toLowerCase();
-    for (const unit of lower) {
+    // Folding can change the length (the Turkish dotted capital I becomes two characters, क़ becomes two).
+    for (const unit of foldCharacter(character)) {
+      if (NUKTAS.has(unit)) {
+        extendPrevious();
+        continue;
+      }
       folded.text += unit;
       for (let i = 0; i < unit.length; i++) {
         folded.starts.push(start);

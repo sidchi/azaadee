@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onFileDrop, pickDocument, readDocument, type DocumentInfo } from "./documents";
 import { openRecent, rememberDocument, type RecentDocument, type Remembered } from "./library";
-import { describeError } from "./messages";
 import type { PdfDocument } from "./pdf/pdfDocument";
 
 export interface Open {
@@ -12,6 +11,13 @@ export interface Open {
   historyId: number | null;
   /** The page to start reading on. */
   initialPage: number;
+}
+
+/** Why a file did not open. Kept as the failure itself so that it is worded in whatever language is current when shown. */
+export interface OpenFailure {
+  failure: unknown;
+  /** The file's name, when it is known. */
+  name?: string;
 }
 
 async function remember(info: DocumentInfo, document: PdfDocument): Promise<Remembered | null> {
@@ -31,7 +37,7 @@ async function remember(info: DocumentInfo, document: PdfDocument): Promise<Reme
 export function useOpenDocument(enabled: boolean) {
   const [current, setCurrent] = useState<Open | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<OpenFailure | null>(null);
   const [dragging, setDragging] = useState(false);
   const latest = useRef(0);
 
@@ -61,7 +67,7 @@ export function useOpenDocument(enabled: boolean) {
     } catch (failure) {
       console.error("Could not open the document", failure);
       if (attempt === latest.current) {
-        setError(describeError(failure, info.name));
+        setError({ failure, name: info.name });
       }
     } finally {
       if (attempt === latest.current) {
@@ -78,7 +84,7 @@ export function useOpenDocument(enabled: boolean) {
       }
     } catch (failure) {
       console.error("Could not open the document", failure);
-      setError(describeError(failure));
+      setError({ failure });
     }
   }, [load]);
 
@@ -88,7 +94,7 @@ export function useOpenDocument(enabled: boolean) {
         await load(await openRecent(entry.id));
       } catch (failure) {
         console.error("Could not open the document", failure);
-        setError(describeError(failure, entry.name));
+        setError({ failure, name: entry.name });
       }
     },
     [load],
@@ -119,7 +125,7 @@ export function useOpenDocument(enabled: boolean) {
         if (outcome.status === "opened") {
           void load(outcome.document);
         } else {
-          setError(describeError(outcome.error));
+          setError({ failure: outcome.error });
         }
       },
     });

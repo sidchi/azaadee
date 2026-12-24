@@ -1,5 +1,8 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { useI18n } from "./i18n/I18n";
+import { LanguageSwitcher } from "./i18n/LanguageSwitcher";
+import { describeError } from "./messages";
 import { fetchAppInfo, type AppInfo } from "./appInfo";
 import { Reader } from "./Reader";
 import { Recents } from "./Recents";
@@ -23,6 +26,7 @@ function Reading(props: { current: Open; onOpen: () => void; onClose: () => void
 }
 
 export function App() {
+  const { t } = useI18n();
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   // Opening files needs the Rust side, so a plain browser only shows the home screen.
@@ -43,11 +47,11 @@ export function App() {
   const notices = (
     <>
       <p className="status" role="status">
-        {loading ? "Opening…" : dragging ? "Drop the PDF to open it" : ""}
+        {loading ? t.opening : dragging ? t.dropToOpen : ""}
       </p>
       {error && (
         <p className="error" role="alert">
-          {error}
+          {describeError(t, error.failure, error.name)}
         </p>
       )}
     </>
@@ -68,18 +72,18 @@ export function App() {
         <h1>
           Azaadee <span lang="hi">आज़ादी</span>
         </h1>
-        <p className="tagline">A free document reader that works offline.</p>
+        <p className="tagline">{t.tagline}</p>
         <ul className="promises">
-          <li>No ads</li>
-          <li>No account</li>
-          <li>Your documents stay on your device</li>
+          <li>{t.promiseNoAds}</li>
+          <li>{t.promiseNoAccount}</li>
+          <li>{t.promiseOnDevice}</li>
         </ul>
         {native ? (
           <>
             <button type="button" className="primary" onClick={openFile}>
-              Open a PDF
+              {t.openPdf}
             </button>
-            <p className="hint">or drag one onto this window</p>
+            <p className="hint">{t.dragHint}</p>
             <Recents
               onOpen={(entry) => {
                 void reopen(entry);
@@ -87,9 +91,10 @@ export function App() {
             />
           </>
         ) : (
-          <p className="hint">Run the desktop app to open files.</p>
+          <p className="hint">{t.desktopOnly}</p>
         )}
         {notices}
+        <LanguageSwitcher />
       </main>
       {info && (
         <footer>

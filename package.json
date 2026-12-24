@@ -18,6 +18,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@fontsource/noto-sans-devanagari": "5.3.2",
     "@tauri-apps/api": "2.13.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",

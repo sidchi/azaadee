@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useI18n } from "../i18n/I18n";
 import type { PdfDocument } from "../pdf/pdfDocument";
 
 interface PageCanvasProps {
@@ -16,6 +17,7 @@ interface PageCanvasProps {
 /** One page drawn on a canvas. Drawing starts on mount, restarts when the width changes, and stops on unmount. */
 export function PageCanvas(props: PageCanvasProps) {
   const { document, page, pageCount, width, ready, onError, className } = props;
+  const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const fail = useRef(onError);
   useEffect(() => {
@@ -40,7 +42,7 @@ export function PageCanvas(props: PageCanvasProps) {
       ref={canvas}
       className={className}
       role="img"
-      aria-label={`Page ${String(page)} of ${String(pageCount)}`}
+      aria-label={t.pageLabel(page, pageCount)}
     />
   );
 }
