@@ -4,7 +4,10 @@ export type ReaderAction =
   | { type: "last" }
   | { type: "zoom"; direction: -1 | 1 }
   | { type: "mode"; mode: "auto" | "actual" | "fit-width" | "fit-page" }
-  | { type: "thumbnails" };
+  | { type: "thumbnails" }
+  | { type: "outline" }
+  | { type: "search" }
+  | { type: "escape" };
 
 interface KeyLike {
   key: string;
@@ -32,6 +35,9 @@ export function actionFor(event: KeyLike): ReaderAction | null {
     return null;
   }
   const modified = event.ctrlKey || event.metaKey;
+  if (modified && event.key.toLowerCase() === "f") {
+    return { type: "search" };
+  }
   switch (event.key) {
     case "+":
     case "=":
@@ -64,6 +70,12 @@ export function actionFor(event: KeyLike): ReaderAction | null {
       return { type: "mode", mode: "auto" };
     case "t":
       return { type: "thumbnails" };
+    case "o":
+      return { type: "outline" };
+    case "/":
+      return { type: "search" };
+    case "Escape":
+      return { type: "escape" };
     default:
       return null;
   }

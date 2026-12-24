@@ -20,6 +20,9 @@ describe("actionFor", () => {
     ["p", { type: "mode", mode: "fit-page" }],
     ["a", { type: "mode", mode: "auto" }],
     ["t", { type: "thumbnails" }],
+    ["o", { type: "outline" }],
+    ["/", { type: "search" }],
+    ["Escape", { type: "escape" }],
   ])("maps %s", (name, action) => {
     expect(key(name)).toEqual(action);
   });
@@ -30,7 +33,14 @@ describe("actionFor", () => {
     }
   });
 
-  it("accepts Ctrl or Cmd for zoom only", () => {
+  it("opens search on Ctrl+F or Cmd+F, in either case", () => {
+    expect(key("f", { ctrlKey: true })).toEqual({ type: "search" });
+    expect(key("F", { metaKey: true })).toEqual({ type: "search" });
+    expect(key("f")).toBeNull();
+    expect(key("f", { ctrlKey: true, altKey: true })).toBeNull();
+  });
+
+  it("accepts Ctrl or Cmd for zoom and search only", () => {
     expect(key("+", { ctrlKey: true })).toEqual({ type: "zoom", direction: 1 });
     expect(key("-", { metaKey: true })).toEqual({ type: "zoom", direction: -1 });
     expect(key("0", { ctrlKey: true })).toEqual({ type: "mode", mode: "actual" });

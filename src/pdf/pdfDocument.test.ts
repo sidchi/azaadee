@@ -68,3 +68,80 @@ describe("pageScale", () => {
     expect(side * (height * scale.css * scale.pixelRatio)).toBeCloseTo(MAX_CANVAS_PIXELS, 0);
   });
 });
+
+describe("page text", () => {
+  const text = [["Hello world", "second line"], ["Page two (with brackets)"]];
+
+  it("returns each piece of text with a box in top-left page units", async () => {
+    const pdf = await openPdf(syntheticPdf({ pages: 2, text }));
+
+    const { runs } = await pdf.pageText(1);
+
+    expect(runs.map((run) => run.text)).toEqual(["Hello world", "second line"]);
+    const [first, second] = runs;
+    // The page is 300 high; the first line's baseline is at y = 260, so its box ends there.
+    expect(first?.x).toBeCloseTo(20);
+    expect(first?.y).toBeGreaterThan(300 - 260 - 14);
+    expect(first?.y).toBeLessThan(300 - 260);
+    expect(first?.width).toBeGreaterThan(40);
+    expect(first?.horizontal).toBe(true);
+    // Lower on the page means larger y.
+    expect(second?.y).toBeGreaterThan(first?.y ?? Infinity);
+    await pdf.close();
+  });
+
+  it("reads the text of any page, and reports a missing one", async () => {
+    const pdf = await openPdf(syntheticPdf({ pages: 2, text }));
+
+    expect((await pdf.pageText(2)).runs[0]?.text).toBe("Page two (with brackets)");
+    await expect(pdf.pageText(9)).rejects.toBeInstanceOf(PdfError);
+    await pdf.close();
+  });
+
+  it("returns no runs for a page without text", async () => {
+    const pdf = await openPdf(syntheticPdf({ pages: 1 }));
+
+    await expect(pdf.pageText(1)).resolves.toEqual({ runs: [] });
+    await pdf.close();
+  });
+});
+
+describe("outline", () => {
+  it("is empty when the document has none", async () => {
+    const pdf = await openPdf(syntheticPdf({ pages: 2 }));
+
+    await expect(pdf.outline()).resolves.toEqual([]);
+    await pdf.close();
+  });
+
+  it("resolves direct and named destinations to page numbers, keeping the nesting", async () => {
+    const pdf = await openPdf(
+      syntheticPdf({
+        pages: 4,
+        outline: [
+          { title: "Preface", page: 1 },
+          {
+            title: "Part I",
+            page: 2,
+            children: [{ title: "Chapter 1", page: 3, named: true }, { title: "Notes" }],
+          },
+          { title: "Index", page: 4 },
+        ],
+      }),
+    );
+
+    await expect(pdf.outline()).resolves.toEqual([
+      { title: "Preface", page: 1, children: [] },
+      {
+        title: "Part I",
+        page: 2,
+        children: [
+          { title: "Chapter 1", page: 3, children: [] },
+          { title: "Notes", page: null, children: [] },
+        ],
+      },
+      { title: "Index", page: 4, children: [] },
+    ]);
+    await pdf.close();
+  });
+});

@@ -27,6 +27,10 @@ a page when it is asked for and lets go of it when it is not needed.
 | Canvas pixels kept alive around the window | 32 Mpx (128 MB at 4 bytes a pixel) | `WINDOW_PIXEL_BUDGET` | Overscan stops growing when it would pass this. Pages that are on screen are always drawn, whatever they cost. |
 | One page's canvas | 16.7 Mpx (4096 × 4096) | `MAX_CANVAS_PIXELS` in `src/pdf/limits.ts` | A huge page is drawn less sharply rather than allocated in full. |
 | Zoom | 25 % to 400 % of actual size | `MIN_ZOOM`, `MAX_ZOOM` in `src/reader/zoom.ts` | Bounds both the pixels a page can need and the area the scroll covers. |
+| Text layers | Only for the pages that have a canvas | `TextLayer` in `src/reader/PageView.tsx` | Selectable text costs DOM nodes per page; it is built and torn down with the canvas, so a long document costs the same as a short one. |
+| Search matches | 5,000 | `MAX_MATCHES` in `src/search/useSearch.ts` | Bounds the highlights and the list kept in memory; the count shows `+` when the limit is reached. |
+| Search progress | Pages are read one at a time; the match list is refreshed every 8 pages after the first match | `useSearch` | The first match appears at once and the interface is never blocked. Page text is dropped after matching, so searching a long file does not grow memory. |
+| Outline | 20,000 entries, 12 levels | `src/pdf/pdfDocument.ts` | A hostile file cannot make the outline unbounded. |
 | Thumbnails | 120 px wide, windowed in the same way | `THUMBNAIL_WIDTH` | A strip of 2,000 thumbnails costs a few canvases, not 2,000. |
 | File size | 200 MB | `src-tauri/src/document.rs` | Set when opening, before anything is parsed. |
 
@@ -60,10 +64,14 @@ Checked on every pull request:
   canvas cap (`src/reader/layout.test.ts`);
 - a 20,000-page document draws four canvases and reads four page sizes on opening, and scrolling to the
   middle of a 1,000-page document leaves at most six canvases (`src/Reader.test.tsx`);
+- searching a document stops at the match limit and reports progress while pages are still being read, and
+  highlights and text layers exist only for pages in the window (`src/Reader.test.tsx`);
 - zoom stays within its range, and the reader's place survives zooming and late-arriving page sizes.
 
 Not yet measured, and so not promised:
 
+- how long a whole-document search takes on a 2,000-page file. It is bounded by PDF.js's text extraction,
+  roughly a page at a time; the number will be recorded here once there are large synthetic files to time.
 - frame rate while scrolling, and time to first page, on real documents and real low-end devices. This needs
   the Android build (roadmap item 8) and a set of large, synthetic test files; it will be added there, with
   numbers in this file.
