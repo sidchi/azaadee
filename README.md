@@ -6,8 +6,8 @@ A free, ad-free document reader for readers in India that works offline, startin
 desktop first and Android soon after. Your documents stay on your device.
 
 > **Status:** early. It opens a PDF from the file dialog or by drag and drop, shows it as one continuous
-> scroll with zoom, thumbnails and an outline, finds text, lets you select and copy it, and reopens recent
-> documents where you left off. The interface is available in English and Hindi, and search understands
+> scroll with zoom, thumbnails and an outline, finds text, lets you select and copy it, keeps your bookmarks
+> and highlights, and reopens recent documents where you left off. The interface is available in English and Hindi, and search understands
 > Hindi spelling variants. See [ROADMAP.md](ROADMAP.md).
 
 ## Principles
@@ -70,6 +70,7 @@ about as much as a 20-page one; the limits, and what is and is not yet measured,
 | `0` | Actual size |
 | `a`, `w`, `p` | Automatic, fit width, fit page |
 | `t`, `o` | Show or hide thumbnails, the outline (in the same side panel) |
+| `b`, `h`, `m` | Bookmark the page, highlight the selection, show the marks |
 | Ctrl/Cmd + `F`, or `/` | Search |
 | `Enter` / `Shift`+`Enter` in the search box | Next / previous match |
 | `Esc` | Close search |
@@ -128,6 +129,18 @@ The home screen lists the last 100 documents you read and the page you were on i
   opened, or was written by a newer version of the app, the reader works without it.
 - **Schema changes are migrations** in `src-tauri/src/library.rs`, tracked with `PRAGMA user_version` and each
   applied in its own transaction.
+
+## Bookmarks and highlights
+
+```
+ select text ─► boxes on screen ─► PDF units ─► create_highlight(fingerprint, …) ─► SQLite
+                                                  the PDF itself is never written to
+ Export… / Import… ─► Rust: native dialog ─► one JSON file, validated as a whole, merged
+```
+
+Marks follow a document's contents rather than its path, so they survive a rename or a copy to another
+device, and clearing the reading history does not remove them. [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md)
+covers the trade-offs and the export format.
 
 ## Develop
 
