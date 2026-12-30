@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import type { Highlight } from "../annotations";
 import type { PdfDocument } from "../pdf/pdfDocument";
 import type { Match } from "../search/find";
 import { PageCanvas } from "./PageCanvas";
@@ -16,6 +17,8 @@ interface PageViewProps {
   /** Search matches on this page, and the selected one if it is here. */
   matches?: readonly Match[];
   selected?: Match;
+  /** The reader's own highlights on this page. */
+  highlights?: readonly Highlight[];
   /** CSS pixels per PDF unit, to place the highlights. */
   scale: number;
 }
@@ -41,6 +44,21 @@ export const PageView = memo(function PageView(props: PageViewProps) {
           setFailed(true);
         }}
       />
+      {props.highlights?.map((highlight) =>
+        highlight.rects.map((rect, index) => (
+          <div
+            key={`${String(highlight.id)}-${String(index)}`}
+            className="mark"
+            aria-hidden="true"
+            style={{
+              left: rect.x * scale,
+              top: rect.y * scale,
+              width: rect.width * scale,
+              height: rect.height * scale,
+            }}
+          />
+        )),
+      )}
       {matches?.map((match) =>
         match.rects.map((rect, index) => (
           <div

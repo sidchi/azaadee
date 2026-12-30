@@ -15,7 +15,12 @@ vi.mock("./pdf/pdfDocument", async (original) => ({
   openPdf: vi.fn(),
 }));
 
-const info = (id: number, name: string): DocumentInfo => ({ id, name, sizeBytes: 100 });
+const info = (id: number, name: string): DocumentInfo => ({
+  id,
+  name,
+  sizeBytes: 100,
+  fingerprint: String(id).repeat(64),
+});
 
 function pdf(): PdfDocument {
   return {
@@ -49,6 +54,8 @@ beforeEach(() => {
           return new ArrayBuffer(8);
         case "remember_document":
           return remembered();
+        case "list_annotations":
+          return { bookmarks: [], highlights: [] };
         case "recent_documents":
           return recents;
         case "open_recent":

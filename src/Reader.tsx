@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Highlight } from "./annotations";
 import { useI18n } from "./i18n/I18n";
 import type { OutlineEntry, PdfDocument } from "./pdf/pdfDocument";
 import { OVERSCAN_PAGES, WINDOW_PIXEL_BUDGET } from "./reader/budget";
@@ -13,15 +14,18 @@ import {
   type Anchor,
   type Layout,
 } from "./reader/layout";
+import { MarksPanel } from "./reader/MarksPanel";
 import { Outline } from "./reader/Outline";
 import { PageView } from "./reader/PageView";
 import { SearchBar } from "./reader/SearchBar";
+import { highlightsFromSelection } from "./reader/selection";
 import { actionFor, type ReaderAction } from "./reader/shortcuts";
 import { Thumbnails } from "./reader/Thumbnails";
 import { usePageSizes } from "./reader/usePageSizes";
 import { useSearch } from "./search/useSearch";
 import type { Match } from "./search/find";
 import { useScrollArea } from "./reader/useScrollArea";
+import type { Marks } from "./useAnnotations";
 import {
   clampFactor,
   describeZoom,
@@ -45,6 +49,8 @@ interface ReaderProps {
   initialPage?: number;
   /** Told which page is being read, after each scroll. */
   onPageChange?: (page: number) => void;
+  /** Bookmarks and highlights. Without them the reader offers neither. */
+  marks?: Marks;
   onOpen: () => void;
   onClose: () => void;
 }
@@ -58,13 +64,15 @@ export function Reader({
   document,
   initialPage = 1,
   onPageChange,
+  marks,
   onOpen,
   onClose,
 }: ReaderProps) {
   const { pageCount } = document;
   const { t } = useI18n();
   const [mode, setMode] = useState<ZoomMode>({ kind: "auto" });
-  const [sidebar, setSidebar] = useState<"thumbnails" | "outline" | null>(null);
+  const [sidebar, setSidebar] = useState<"thumbnails" | "outline" | "marks" | null>(null);
+  const [needsSelection, setNeedsSelection] = useState(false);
   const [searching, setSearching] = useState(false);
   const [outline, setOutline] = useState<readonly OutlineEntry[]>([]);
   const sizes = usePageSizes(document);
@@ -178,6 +186,24 @@ export function Reader({
     setMode({ kind: "custom", factor: clampFactor(factor) });
   }, []);
 
+  const highlightSelection = useCallback(() => {
+    const container = scroller.current;
+    if (!marks || !container) {
+      return;
+    }
+    const selection = window.getSelection();
+    const found = highlightsFromSelection(selection, container, (number) => {
+      const box = layout.boxes[number - 1];
+      return box ? box.width / sizes.sizeOf(number).width : undefined;
+    });
+    setNeedsSelection(found.length === 0);
+    if (found.length > 0) {
+      marks.addHighlights(found);
+      // The selection would otherwise sit on top of the new highlight and hide it.
+      selection?.removeAllRanges();
+    }
+  }, [layout, marks, scroller, sizes]);
+
   const perform = useCallback(
     (action: ReaderAction) => {
       switch (action.type) {
@@ -204,16 +230,38 @@ export function Reader({
             setSidebar((shown) => (shown === "outline" ? null : "outline"));
           }
           break;
+        case "bookmark":
+          marks?.toggleBookmark(page);
+          break;
+        case "highlight":
+          highlightSelection();
+          break;
+        case "marks":
+          if (marks) {
+            setSidebar((shown) => (shown === "marks" ? null : "marks"));
+          }
+          break;
         case "search":
           setSearching(true);
           break;
         case "escape":
           setSearching(false);
           search.setQuery("");
+          setNeedsSelection(false);
           break;
       }
     },
-    [currentFactor, goTo, outline.length, page, pageCount, search, zoomTo],
+    [
+      currentFactor,
+      goTo,
+      highlightSelection,
+      marks,
+      outline.length,
+      page,
+      pageCount,
+      search,
+      zoomTo,
+    ],
   );
 
   useEffect(() => {
@@ -256,6 +304,14 @@ export function Reader({
     scroller.current?.focus({ preventScroll: true });
   }, [scroller]);
 
+  const highlightsByPage = useMemo(() => {
+    const grouped = new Map<number, Highlight[]>();
+    for (const highlight of marks?.highlights ?? []) {
+      grouped.set(highlight.page, [...(grouped.get(highlight.page) ?? []), highlight]);
+    }
+    return grouped;
+  }, [marks?.highlights]);
+
   const contentWidth = Math.max(area.width, layout.maxWidth + 2 * PAGE_PADDING);
   const selectedMatch: Match | undefined = search.matches[search.selected];
   const pages = [];
@@ -275,6 +331,7 @@ export function Reader({
           ready={sizes.isKnown(number)}
           matches={search.byPage.get(number)}
           selected={selectedMatch}
+          highlights={highlightsByPage.get(number)}
           scale={box.width / sizes.sizeOf(number).width}
         />,
       );
@@ -324,6 +381,40 @@ export function Reader({
         >
           {t.search}
         </button>
+        {marks && (
+          <>
+            <button
+              type="button"
+              aria-pressed={marks.bookmarks.includes(page)}
+              onClick={() => {
+                perform({ type: "bookmark" });
+              }}
+            >
+              {t.bookmark}
+            </button>
+            <button
+              type="button"
+              // Pressing a button would otherwise clear the selection it is about to use.
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                perform({ type: "highlight" });
+              }}
+            >
+              {t.highlight}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sidebar === "marks"}
+              onClick={() => {
+                perform({ type: "marks" });
+              }}
+            >
+              {t.marks}
+            </button>
+          </>
+        )}
         <div className="zoom" role="group" aria-label={t.zoomGroup}>
           <button
             type="button"
@@ -400,11 +491,22 @@ export function Reader({
           }}
         />
       )}
+      {needsSelection && (
+        <p className="reader-notice" role="status">
+          {t.selectTextFirst}
+        </p>
+      )}
+      {marks?.error && (
+        <p className="reader-notice error" role="alert">
+          {marks.error === "load" ? t.marksLoadFailed : t.marksSaveFailed}
+        </p>
+      )}
       <div className="reader-body">
         {sidebar === "thumbnails" && (
           <Thumbnails document={document} sizes={sizes} current={page} onSelect={goTo} />
         )}
         {sidebar === "outline" && <Outline entries={outline} onSelect={goTo} />}
+        {sidebar === "marks" && marks && <MarksPanel marks={marks} onSelect={goTo} />}
         <div
           className="pages"
           ref={scroller}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TRANSFER_ERRORS } from "../annotations";
 import { App } from "../App";
 import { describeError } from "../messages";
 import { PdfError } from "../pdf/pdfError";
@@ -62,14 +63,25 @@ describe("the message catalogs", () => {
   it("are written in Devanagari in Hindi, and no message is left empty", () => {
     for (const key of keys) {
       const message = hi[key];
-      const text =
+      // A message is text, a function that builds text, or a group of texts.
+      const texts =
         typeof message === "function"
-          ? (message as (...args: unknown[]) => string)(...sampleArguments(key))
-          : message;
-      expect(text, key).not.toBe("");
-      if (!WITHOUT_WORDS.has(key)) {
-        expect(DEVANAGARI.test(text), `${key}: ${text}`).toBe(true);
+          ? [(message as (...args: unknown[]) => string)(...sampleArguments(key))]
+          : typeof message === "string"
+            ? [message]
+            : Object.values(message);
+      for (const text of texts) {
+        expect(text, key).not.toBe("");
+        if (!WITHOUT_WORDS.has(key)) {
+          expect(DEVANAGARI.test(text), `${key}: ${text}`).toBe(true);
+        }
       }
+    }
+  });
+
+  it("give every language every message within a group", () => {
+    for (const { messages } of Object.values(LOCALES)) {
+      expect(Object.keys(messages.transferError).sort()).toEqual([...TRANSFER_ERRORS].sort());
     }
   });
 

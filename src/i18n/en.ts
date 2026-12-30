@@ -1,3 +1,7 @@
+function countEnglish(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 /**
  * The English message catalog, and the shape every other language has to match.
  *
@@ -24,12 +28,45 @@ export const en = {
   removeRecent: (name: string) => `Remove ${name} from recent documents`,
   clearHistoryGroup: "Clear history",
   clearHistoryPrompt:
-    "Forget all recent documents and your place in them? Your files are not deleted.",
+    "Forget all recent documents and your place in them? Your files, bookmarks and highlights are kept.",
   clearHistoryConfirm: "Clear history",
   clearHistoryStart: "Clear history…",
   cancel: "Cancel",
   removeRecentFailed: "That document could not be removed from the list. Try again.",
   clearHistoryFailed: "The history could not be cleared. Try again.",
+
+  // Bookmarks and highlights
+  bookmark: "Bookmark",
+  highlight: "Highlight",
+  marks: "Marks",
+  marksPanel: "Bookmarks and highlights",
+  bookmarksHeading: "Bookmarks",
+  highlightsHeading: "Highlights",
+  noBookmarks: "No bookmarks yet. Press b to bookmark the page you are on.",
+  noHighlights: "No highlights yet. Select some text, then press h.",
+  markPage: (page: number) => `Page ${String(page)}`,
+  removeBookmark: (page: number) => `Remove the bookmark on page ${String(page)}`,
+  removeHighlight: (quote: string, page: number) =>
+    `Remove the highlight “${quote}” on page ${String(page)}`,
+  selectTextFirst: "Select some text on a page first, then highlight it.",
+  marksLoadFailed: "Bookmarks and highlights could not be read. You can still read the document.",
+  marksSaveFailed: "That change could not be saved. Try again.",
+  exportMarks: "Export…",
+  importMarks: "Import…",
+  exportAllMarks: "Export bookmarks and highlights…",
+  importAllMarks: "Import bookmarks and highlights…",
+  exported: (bookmarks: number, highlights: number) =>
+    `Exported ${countEnglish(bookmarks, "bookmark")} and ${countEnglish(highlights, "highlight")}.`,
+  imported: (bookmarks: number, highlights: number) =>
+    `Added ${countEnglish(bookmarks, "bookmark")} and ${countEnglish(highlights, "highlight")}.`,
+  transferError: {
+    unavailable: "Bookmarks and highlights are not available on this device right now.",
+    unreadable: "That file could not be read.",
+    unwritable: "The file could not be saved. Choose another folder and try again.",
+    tooLarge: "There is too much in that file. The limit is 20 MB.",
+    notAnnotations: "That file is not an Azaadee export, or it is damaged. Nothing was added.",
+    newerVersion: "That file was made by a newer version of Azaadee. Update the app to import it.",
+  },
 
   // Reader toolbar
   close: "Close",
@@ -91,5 +128,9 @@ export const en = {
 
 /** What a language has to provide: every message of `en`, with the same parameters, and text in place of English. */
 export type Catalog = {
-  [K in keyof typeof en]: (typeof en)[K] extends string ? string : (typeof en)[K];
+  [K in keyof typeof en]: (typeof en)[K] extends string
+    ? string
+    : (typeof en)[K] extends (...parameters: never) => string
+      ? (typeof en)[K]
+      : { [Key in keyof (typeof en)[K]]: string };
 };

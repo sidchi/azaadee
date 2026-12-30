@@ -22,6 +22,9 @@ describe("actionFor", () => {
     ["t", { type: "thumbnails" }],
     ["o", { type: "outline" }],
     ["/", { type: "search" }],
+    ["b", { type: "bookmark" }],
+    ["h", { type: "highlight" }],
+    ["m", { type: "marks" }],
     ["Escape", { type: "escape" }],
   ])("maps %s", (name, action) => {
     expect(key(name)).toEqual(action);

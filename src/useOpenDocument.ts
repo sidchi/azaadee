@@ -6,6 +6,8 @@ import type { PdfDocument } from "./pdf/pdfDocument";
 export interface Open {
   id: number;
   name: string;
+  /** Identifies the contents, for bookmarks and highlights. */
+  fingerprint: string;
   document: PdfDocument;
   /** The document's entry in the reading history, or `null` if it has none. */
   historyId: number | null;
@@ -57,6 +59,7 @@ export function useOpenDocument(enabled: boolean) {
         setCurrent({
           id: info.id,
           name: info.name,
+          fingerprint: info.fingerprint,
           document,
           historyId: entry?.id ?? null,
           initialPage: entry?.page ?? 1,

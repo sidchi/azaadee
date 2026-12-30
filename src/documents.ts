@@ -6,6 +6,8 @@ export interface DocumentInfo {
   id: number;
   name: string;
   sizeBytes: number;
+  /** SHA-256 of the contents. Bookmarks and highlights are filed under it. */
+  fingerprint: string;
 }
 
 /** Why a file was refused. Mirrors `OpenError` in `src-tauri/src/document.rs`. */
