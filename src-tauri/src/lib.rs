@@ -1,8 +1,10 @@
 //! The native side of Azaadee. File access and document validation belong here, not in the web view.
 
+mod annotations;
 mod document;
 mod library;
 mod open;
+mod transfer;
 
 use serde::Serialize;
 use tauri::Manager;
@@ -49,7 +51,13 @@ pub fn run() {
             open::recent_documents,
             open::save_position,
             open::remove_recent,
-            open::clear_history
+            open::clear_history,
+            annotations::list_annotations,
+            annotations::set_page_bookmark,
+            annotations::create_highlight,
+            annotations::delete_highlight,
+            transfer::export_annotations,
+            transfer::import_annotations
         ])
         .setup(|app| {
             let file = app
