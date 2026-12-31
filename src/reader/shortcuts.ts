@@ -7,6 +7,9 @@ export type ReaderAction =
   | { type: "thumbnails" }
   | { type: "outline" }
   | { type: "search" }
+  | { type: "bookmark" }
+  | { type: "highlight" }
+  | { type: "marks" }
   | { type: "escape" };
 
 interface KeyLike {
@@ -72,6 +75,12 @@ export function actionFor(event: KeyLike): ReaderAction | null {
       return { type: "thumbnails" };
     case "o":
       return { type: "outline" };
+    case "b":
+      return { type: "bookmark" };
+    case "h":
+      return { type: "highlight" };
+    case "m":
+      return { type: "marks" };
     case "/":
       return { type: "search" };
     case "Escape":

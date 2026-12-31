@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::{DragDropEvent, Emitter, Manager, Runtime, State, WebviewWindow, Window, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::annotations;
 use crate::document::{self, Document, MAX_DOCUMENT_BYTES, OpenError};
 use crate::library::{Library, LibraryError, RecentDocument, Remembered};
 
@@ -25,6 +26,8 @@ pub struct DocumentInfo {
     pub id: u64,
     pub name: String,
     pub size_bytes: u64,
+    /// Identifies the contents, for bookmarks and highlights.
+    pub fingerprint: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -58,12 +61,15 @@ pub struct DocumentStore(Mutex<Pending>);
 
 impl DocumentStore {
     fn put(&self, document: Document, path: &Path) -> DocumentInfo {
+        // Hashed before taking the lock: a large file takes a noticeable moment.
+        let fingerprint = annotations::fingerprint(&document.bytes);
         let mut pending = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         pending.last_id += 1;
         let info = DocumentInfo {
             id: pending.last_id,
             name: document.name,
             size_bytes: document.bytes.len() as u64,
+            fingerprint,
         };
         pending.document = Some((info.id, document.bytes));
         let origin = Origin {
@@ -291,6 +297,7 @@ mod tests {
         let info = store.put(document("a.pdf"), Path::new("/docs/a.pdf"));
 
         assert_eq!(info.size_bytes, 10);
+        assert_eq!(info.fingerprint, annotations::fingerprint(b"%PDF a.pdf"));
         assert_eq!(store.take(info.id), Some(b"%PDF a.pdf".to_vec()));
         assert_eq!(store.take(info.id), None);
     }
@@ -399,6 +406,7 @@ mod tests {
                 id: 1,
                 name: "a.pdf".into(),
                 size_bytes: 9,
+                fingerprint: "f0".into(),
             },
         };
         let failed = DropOutcome::Failed {
@@ -407,7 +415,7 @@ mod tests {
 
         assert_eq!(
             serde_json::to_value(opened).expect("serializable"),
-            serde_json::json!({ "status": "opened", "document": { "id": 1, "name": "a.pdf", "sizeBytes": 9 } })
+            serde_json::json!({ "status": "opened", "document": { "id": 1, "name": "a.pdf", "sizeBytes": 9, "fingerprint": "f0" } })
         );
         assert_eq!(
             serde_json::to_value(failed).expect("serializable"),

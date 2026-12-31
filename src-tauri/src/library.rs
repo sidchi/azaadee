@@ -24,6 +24,21 @@ const MIGRATIONS: &[&str] = &[
         opened_seq INTEGER NOT NULL
     );
     CREATE INDEX recent_documents_by_opened ON recent_documents (opened_seq DESC);",
+    // Keyed by a fingerprint of the contents, with no link to `recent_documents`: history is forgotten
+    // on request and by age, and neither should take someone's notes with it.
+    "CREATE TABLE bookmarks (
+        document TEXT    NOT NULL,
+        page     INTEGER NOT NULL CHECK (page >= 1),
+        PRIMARY KEY (document, page)
+    ) WITHOUT ROWID;
+    CREATE TABLE highlights (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        document TEXT    NOT NULL,
+        page     INTEGER NOT NULL CHECK (page >= 1),
+        rects    TEXT    NOT NULL,
+        quote    TEXT    NOT NULL,
+        UNIQUE (document, page, rects)
+    );",
 ];
 
 /// How many documents are remembered. Opening one more forgets the one opened longest ago.
@@ -48,9 +63,9 @@ pub struct Remembered {
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
-    #[error("the reading history could not be opened when the app started")]
+    #[error("the library could not be opened when the app started")]
     Unavailable,
-    #[error("the reading history was written by a newer version of the app (schema {0})")]
+    #[error("the library was written by a newer version of the app (schema {0})")]
     FromTheFuture(u32),
     #[error(transparent)]
     Io(#[from] std::io::Error),
@@ -190,7 +205,7 @@ impl Library {
         match store {
             Ok(store) => Self(Some(Mutex::new(store))),
             Err(error) => {
-                eprintln!("Reading history is off: {error}");
+                eprintln!("Reading history, bookmarks and highlights are off: {error}");
                 Self(None)
             }
         }
@@ -202,6 +217,14 @@ impl Library {
     ) -> Result<T, LibraryError> {
         let store = self.0.as_ref().ok_or(LibraryError::Unavailable)?;
         operation(&mut store.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Runs `operation` on the database, for the other things the library keeps (see `annotations`).
+    pub fn with_connection<T>(
+        &self,
+        operation: impl FnOnce(&mut Connection) -> Result<T, LibraryError>,
+    ) -> Result<T, LibraryError> {
+        self.with(|store| operation(&mut store.connection))
     }
 
     /// Adds or refreshes the entry for `path`. `None` if the path cannot be stored faithfully (it is
@@ -246,6 +269,13 @@ fn open_store(file: &Path) -> Result<Store, LibraryError> {
         std::fs::create_dir_all(directory)?;
     }
     Store::new(Connection::open(file)?)
+}
+
+/// A migrated database that lives only as long as the test using it.
+#[cfg(test)]
+pub(crate) fn in_memory() -> Connection {
+    let connection = Connection::open_in_memory().expect("in-memory database");
+    Store::new(connection).expect("migrates").connection
 }
 
 #[cfg(test)]
@@ -436,6 +466,23 @@ mod tests {
 
         assert!(result.is_err());
         migrate(&mut connection, &["CREATE TABLE t (a)"]).expect("can be retried");
+    }
+
+    #[test]
+    fn upgrading_from_the_first_release_keeps_the_history() {
+        let mut connection = Connection::open_in_memory().expect("database");
+        migrate(&mut connection, &MIGRATIONS[..1]).expect("first release");
+        connection
+            .execute(
+                "INSERT INTO recent_documents (path, name, size_bytes, page_count, page, opened_seq)
+                 VALUES ('/a.pdf', 'a.pdf', 1, 9, 3, 1)",
+                [],
+            )
+            .expect("history");
+
+        let store = Store::new(connection).expect("upgrades");
+
+        assert_eq!(store.list().expect("lists")[0].page, 3);
     }
 
     #[test]

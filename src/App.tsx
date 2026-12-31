@@ -6,19 +6,23 @@ import { describeError } from "./messages";
 import { fetchAppInfo, type AppInfo } from "./appInfo";
 import { Reader } from "./Reader";
 import { Recents } from "./Recents";
+import { Transfer } from "./Transfer";
+import { useAnnotations } from "./useAnnotations";
 import { useOpenDocument, type Open } from "./useOpenDocument";
 import { useReadingPosition } from "./useReadingPosition";
 
-/** The reader, saving the reader's place as they go. Keyed by document, so each has its own saver. */
+/** The reader, with the place and the marks it keeps. Keyed by document, so each has its own. */
 function Reading(props: { current: Open; onOpen: () => void; onClose: () => void }) {
   const { current } = props;
   const onPageChange = useReadingPosition(current.historyId, current.initialPage);
+  const marks = useAnnotations(current.fingerprint);
   return (
     <Reader
       name={current.name}
       document={current.document}
       initialPage={current.initialPage}
       onPageChange={onPageChange}
+      marks={marks}
       onOpen={props.onOpen}
       onClose={props.onClose}
     />
@@ -88,6 +92,11 @@ export function App() {
               onOpen={(entry) => {
                 void reopen(entry);
               }}
+            />
+            <Transfer
+              document={null}
+              exportLabel={t.exportAllMarks}
+              importLabel={t.importAllMarks}
             />
           </>
         ) : (

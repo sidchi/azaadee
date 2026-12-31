@@ -13,6 +13,12 @@
     "allow-save-position",
     "allow-remove-recent",
     "allow-clear-history",
+    "allow-list-annotations",
+    "allow-set-page-bookmark",
+    "allow-create-highlight",
+    "allow-delete-highlight",
+    "allow-export-annotations",
+    "allow-import-annotations",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

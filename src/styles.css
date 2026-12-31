@@ -389,6 +389,74 @@ input {
   background: color-mix(in srgb, currentcolor 10%, transparent);
 }
 
+.mark {
+  position: absolute;
+  background: rgb(90 200 120 / 45%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.reader-notice {
+  padding: 0.25rem 0.75rem;
+}
+
+.marks {
+  flex: none;
+  width: 16rem;
+  overflow: auto;
+  padding: 0.5rem;
+  border-right: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+}
+
+.marks h2 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.marks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.mark-entry {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.mark-entry q {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.mark-entry span {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.transfer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.transfer p {
+  width: 100%;
+}
+
 /* Matches are tinted with multiply so that the text underneath stays dark and readable. */
 .highlight {
   position: absolute;
